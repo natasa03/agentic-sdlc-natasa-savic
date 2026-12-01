@@ -1,0 +1,42 @@
+@startuml seq-submit-commands
+title Submit Command String - Happy Path
+
+actor "Mission Operator" as operator
+participant "API Gateway" as apigw
+participant "Command Lambda" as cmd
+participant "Rover Lambda" as rover
+participant "Grid Lambda" as grid
+database "DynamoDB" as dynamo
+participant "EventBridge" as eb
+
+operator -> apigw : POST /rovers/{roverId}/commands\n{ "commands": "MMRML" }\nBearer JWT
+apigw -> apigw : Validate JWT via Cognito Authoriser
+apigw -> cmd : Invoke with event payload
+
+cmd -> cmd : Parse command string\n→ [M, M, R, M, L]
+cmd -> cmd : Validate commands\n(all chars in {L, R, M})
+cmd -> rover : Invoke synchronously\n{ roverId, commands }
+
+rover -> dynamo : GetItem ROVER#<roverId> STATE\n→ { gridId, x, y, heading }
+
+loop for each command
+    alt command is M
+        rover -> rover : Compute next position
+        rover -> grid : Invoke synchronously\n{ gridId, x, y }
+        grid -> dynamo : GetItem GRID#<gridId> CONFIG\n→ { width, height }
+        grid -> dynamo : GetItem GRID#<gridId> OBSTACLE#<x>#<y>
+        grid -> rover : { allowed: true }
+        rover -> rover : Apply move
+    else command is L or R
+        rover -> rover : Compute new heading\n(no Grid call needed)
+    end
+end
+
+rover -> dynamo : PutItem ROVER#<roverId> STATE\n{ gridId, x, y, heading }
+rover -> eb : PutEvents RoverMoved\n{ roverId, x, y, heading }
+note right of rover : Publish failure is logged\nand swallowed
+rover -> cmd : { x, y, heading, status: "OK" }
+cmd -> apigw : { x, y, heading, status: "OK" }
+apigw -> operator : 200 OK\n{ x, y, heading, status: "OK" }
+
+@enduml

@@ -1,0 +1,20 @@
+@startuml seq-invalid-commands
+title Submit Command String - Validation Failure
+
+actor "Mission Operator" as operator
+participant "API Gateway" as apigw
+participant "Command Lambda" as cmd
+
+operator -> apigw : POST /rovers/{roverId}/commands\n{ "commands": "MXRM" }\nBearer JWT
+apigw -> apigw : Validate JWT via Cognito Authoriser
+apigw -> cmd : Invoke with event payload
+
+cmd -> cmd : Parse command string\n→ [M, X, R, M]
+cmd -> cmd : Validate commands\nX is not in {L, R, M} (position 2, 1-based)\n→ ValidationError
+
+cmd -> apigw : 400 Bad Request\n{ "error": "Invalid command 'X' at position 2" }
+apigw -> operator : 400 Bad Request\n{ "error": "Invalid command 'X' at position 2" }
+
+note right of cmd : Rover Lambda and DynamoDB\nare never invoked
+
+@enduml

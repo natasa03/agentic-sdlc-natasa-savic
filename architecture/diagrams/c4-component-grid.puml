@@ -1,0 +1,21 @@
+@startuml c4-component-grid
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Grid Lambda - Component Diagram
+
+Container_Boundary(grid_lambda, "Grid Lambda") {
+    Component(handler, "Grid Handler", "Python function", "Parses the Lambda invoke or API Gateway payload; routes to the appropriate service")
+    Component(boundary_svc, "Boundary Service", "Python module", "Checks whether a position is within the declared grid dimensions")
+    Component(obstacle_svc, "Obstacle Service", "Python module", "Checks whether a position is occupied by a registered obstacle")
+    Component(grid_repo, "Grid Repository", "Python module", "Reads and writes grid configuration and obstacle records in DynamoDB")
+}
+
+ContainerDb(dynamo, "DynamoDB", "Single-table, on-demand", "Application data")
+
+Rel(handler, boundary_svc, "Calls")
+Rel(handler, obstacle_svc, "Calls")
+Rel(boundary_svc, grid_repo, "Reads grid dimensions")
+Rel(obstacle_svc, grid_repo, "Reads obstacle positions")
+Rel(grid_repo, dynamo, "Reads/Writes", "AWS SDK")
+
+@enduml

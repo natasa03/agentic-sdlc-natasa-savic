@@ -1,0 +1,30 @@
+@startuml c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Mars Rover Control Service - Container Diagram
+
+Person(operator, "Mission Operator", "Sends command strings and reads rover positions")
+
+System_Ext(cognito, "AWS Cognito", "Issues and validates JWTs for authenticated operators")
+System_Ext(eventbridge, "Amazon EventBridge", "Routes RoverMoved and ObstacleDetected events to subscribers")
+
+System_Boundary(roverctl, "Mars Rover Control Service") {
+    Container(apigw, "API Gateway", "AWS REST API", "Authenticates JWT via Cognito Authoriser; routes requests to Lambda functions")
+    Container(cmd_lambda, "Command Lambda", "Python 3.12", "Parses and validates command strings; orchestrates the synchronous call to Rover Lambda")
+    Container(rover_lambda, "Rover Lambda", "Python 3.12", "Applies movement commands; enforces grid rules via Grid Lambda; persists rover state")
+    Container(grid_lambda, "Grid Lambda", "Python 3.12", "Answers boundary and obstacle queries for a given grid configuration")
+    ContainerDb(dynamo, "DynamoDB", "Single-table, on-demand", "Stores rover state (position, heading, gridId) and grid configuration (dimensions, obstacles)")
+}
+
+Rel(operator, apigw, "Calls", "HTTPS/JSON")
+Rel(apigw, cognito, "Validates JWT via", "HTTPS/JWKS")
+Rel(apigw, cmd_lambda, "Routes POST /rovers/{id}/commands", "AWS Lambda invoke")
+Rel(apigw, rover_lambda, "Routes GET and PUT /rovers/{id}", "AWS Lambda invoke")
+Rel(apigw, grid_lambda, "Routes PUT /grids/{id}", "AWS Lambda invoke")
+Rel(cmd_lambda, rover_lambda, "Invokes synchronously", "AWS Lambda invoke")
+Rel(rover_lambda, grid_lambda, "Queries boundary and obstacles", "AWS Lambda invoke")
+Rel(rover_lambda, dynamo, "Reads and writes rover state", "AWS SDK")
+Rel(grid_lambda, dynamo, "Reads and writes grid config", "AWS SDK")
+Rel(rover_lambda, eventbridge, "Publishes RoverMoved / ObstacleDetected", "AWS SDK / PutEvents")
+
+@enduml

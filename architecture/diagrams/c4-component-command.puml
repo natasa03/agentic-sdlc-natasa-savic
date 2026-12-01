@@ -1,0 +1,20 @@
+@startuml c4-component-command
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Command Lambda - Component Diagram
+
+Container_Boundary(cmd_lambda, "Command Lambda") {
+    Component(handler, "Command Handler", "Python function", "Parses the API Gateway event; returns the HTTP response")
+    Component(parser, "Command Parser", "Python module", "Tokenises the raw command string into a list of Command values (L, R, M)")
+    Component(validator, "Command Validator", "Python module", "Rejects strings containing characters other than L, R and M; raises ValidationError")
+    Component(orchestrator, "Command Orchestrator", "Python module", "Invokes Rover Lambda synchronously and forwards the validated command list")
+}
+
+Container(rover_lambda, "Rover Lambda", "Python 3.12", "Applies movement commands")
+
+Rel(handler, validator, "Calls")
+Rel(handler, parser, "Calls")
+Rel(handler, orchestrator, "Calls")
+Rel(orchestrator, rover_lambda, "Invokes synchronously", "AWS Lambda invoke")
+
+@enduml

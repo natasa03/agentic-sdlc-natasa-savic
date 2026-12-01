@@ -1,0 +1,67 @@
+@startuml deployment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+title Mars Rover Control Service - Deployment View
+
+Deployment_Node(aws, "AWS Cloud", "Amazon Web Services") {
+
+    Deployment_Node(region, "eu-west-1 (default region — design choice, not a constraint)") {
+
+        Deployment_Node(apigw_node, "Amazon API Gateway", "REST API, regional endpoint") {
+            Container(apigw, "Mars Rover API", "REST API + Cognito Authoriser", "TLS termination, JWT validation, throttling, routing")
+        }
+
+        Deployment_Node(lambda_node, "AWS Lambda", "On-demand, Python 3.12") {
+            Container(cmd_lambda, "Command Lambda", "Python 3.12 / 128 MB / 10 s", "Parses and validates command strings")
+            Container(rover_lambda, "Rover Lambda", "Python 3.12 / 128 MB / 10 s", "Applies movement commands; persists rover state")
+            Container(grid_lambda, "Grid Lambda", "Python 3.12 / 128 MB / 10 s", "Answers boundary and obstacle queries")
+        }
+
+        Deployment_Node(dynamo_node, "Amazon DynamoDB", "Single-table, on-demand, eu-west-1") {
+            ContainerDb(dynamo, "MarsRover table", "On-demand read/write capacity", "Rover state and grid configuration")
+        }
+
+        Deployment_Node(eb_node, "Amazon EventBridge", "Custom event bus") {
+            Container(eventbus, "mars-rover-events bus", "Custom EventBridge bus", "Receives RoverMoved and ObstacleDetected events")
+        }
+
+        Deployment_Node(cognito_node, "Amazon Cognito", "Managed identity") {
+            Container(userpool, "Operators User Pool", "Cognito User Pool + App Client", "Issues and validates JWTs for mission operators")
+        }
+
+        Deployment_Node(ssm_node, "AWS SSM Parameter Store", "Secure configuration") {
+            Container(ssm, "Parameter Store", "/mars-rover/*", "Provisioned, empty at MVP. Designated store for secrets introduced in future iterations (OC-04)")
+        }
+
+        Deployment_Node(monitoring_node, "Amazon CloudWatch", "Monitoring and alerting") {
+            Container(alarms, "CloudWatch Alarms", "3 alarms", "Lambda errors, Lambda p99 duration >= 8s, DynamoDB throttles")
+            Container(sns, "Ops SNS Topic", "Amazon SNS standard topic", "Receives alarm notifications")
+        }
+    }
+
+    Deployment_Node(pipeline, "CI/CD Pipeline", "GitHub Actions + AWS SAM + GitHub OIDC") {
+        Container(sam, "SAM Deploy", "pre-commit → pytest → sam build → sam deploy", "Verifies, builds Lambda artefacts, synthesises CloudFormation and deploys the stack")
+    }
+}
+
+Deployment_Node(operator_device, "Mission Operator", "Browser or API client") {
+    Container(client, "REST Client", "HTTPS", "Sends command strings and reads rover positions")
+}
+
+Rel(client, apigw, "Calls", "HTTPS/443")
+Rel(apigw, userpool, "Validates JWT via JWKS endpoint", "HTTPS")
+Rel(apigw, cmd_lambda, "Invokes POST /rovers/{id}/commands", "AWS Lambda invoke")
+Rel(apigw, rover_lambda, "Invokes GET and PUT /rovers/{id}", "AWS Lambda invoke")
+Rel(apigw, grid_lambda, "Invokes PUT /grids/{id}", "AWS Lambda invoke")
+Rel(cmd_lambda, rover_lambda, "Invokes synchronously", "AWS Lambda invoke")
+Rel(rover_lambda, grid_lambda, "Queries boundary and obstacles", "AWS Lambda invoke")
+Rel(rover_lambda, dynamo, "Reads/Writes rover state", "AWS SDK / HTTPS")
+Rel(grid_lambda, dynamo, "Reads/Writes grid config", "AWS SDK / HTTPS")
+Rel(rover_lambda, eventbus, "Publishes RoverMoved / ObstacleDetected", "AWS SDK / PutEvents")
+Rel(alarms, sns, "Triggers notification", "SNS Publish")
+Rel(sam, apigw, "Deploys", "CloudFormation")
+Rel(sam, lambda_node, "Deploys", "CloudFormation")
+Rel(sam, dynamo, "Deploys", "CloudFormation")
+Rel(sam, eventbus, "Deploys", "CloudFormation")
+
+@enduml

@@ -1,0 +1,13 @@
+@startuml c4-context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Mars Rover Control Service - System Context
+
+Person(operator, "Mission Operator", "Sends command strings to rovers")
+System(roverctl, "Mars Rover Control Service", "Parses commands, moves rovers on the grid and reports positions")
+System_Ext(idp, "AWS Cognito", "Authenticates operators")
+
+Rel(operator, roverctl, "Sends commands and reads positions", "HTTPS/JSON")
+Rel(roverctl, idp, "Verifies identity via", "OAuth2/JWT")
+
+@enduml
