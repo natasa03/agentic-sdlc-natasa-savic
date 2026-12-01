@@ -1,0 +1,26 @@
+@startuml c4-component-rover
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Rover Lambda - Component Diagram
+
+Container_Boundary(rover_lambda, "Rover Lambda") {
+    Component(handler, "Rover Handler", "Python function", "Parses the Lambda invoke payload; returns the final position and heading")
+    Component(movement, "Movement Service", "Python module", "Iterates commands; applies turn and move logic; stops on a block decision")
+    Component(grid_client, "Grid Client", "Python module", "Calls Grid Lambda to check whether a proposed move is within bounds and obstacle-free")
+    Component(repo, "Rover Repository", "Python module", "Reads and writes rover state (position, heading, gridId) in DynamoDB")
+    Component(publisher, "Event Publisher", "Python module", "Publishes RoverMoved or ObstacleDetected to EventBridge; logs and swallows publish failures")
+}
+
+Container(grid_lambda, "Grid Lambda", "Python 3.12", "Answers boundary and obstacle queries")
+ContainerDb(dynamo, "DynamoDB", "Single-table, on-demand", "Application data")
+System_Ext(eventbridge, "Amazon EventBridge", "Routes domain events to subscribers")
+
+Rel(handler, movement, "Calls")
+Rel(movement, grid_client, "Checks move safety", "in-process call")
+Rel(grid_client, grid_lambda, "Queries", "AWS Lambda invoke")
+Rel(movement, repo, "Reads initial state / writes final state")
+Rel(repo, dynamo, "Reads/Writes", "AWS SDK")
+Rel(handler, publisher, "Calls before returning")
+Rel(publisher, eventbridge, "Publishes event", "AWS SDK / PutEvents")
+
+@enduml

@@ -1,0 +1,43 @@
+@startuml seq-obstacle-detected
+title Submit Command String - Obstacle Detected
+
+actor "Mission Operator" as operator
+participant "API Gateway" as apigw
+participant "Command Lambda" as cmd
+participant "Rover Lambda" as rover
+participant "Grid Lambda" as grid
+database "DynamoDB" as dynamo
+participant "EventBridge" as eb
+
+operator -> apigw : POST /rovers/{roverId}/commands\n{ "commands": "MMM" }\nBearer JWT
+apigw -> apigw : Validate JWT via Cognito Authoriser
+apigw -> cmd : Invoke with event payload
+
+cmd -> cmd : Parse and validate commands\n→ [M, M, M]
+cmd -> rover : Invoke synchronously\n{ roverId, commands }
+
+rover -> dynamo : GetItem ROVER#<roverId> STATE\n→ { gridId, x, y, heading }
+
+rover -> rover : Compute next position for M
+rover -> grid : Invoke synchronously\n{ gridId, x, y }
+grid -> dynamo : GetItem GRID#<gridId> CONFIG
+grid -> dynamo : GetItem GRID#<gridId> OBSTACLE#<x>#<y>
+grid -> rover : { allowed: true }
+rover -> rover : Apply move
+
+rover -> rover : Compute next position for M
+rover -> grid : Invoke synchronously\n{ gridId, x, y }
+grid -> dynamo : GetItem GRID#<gridId> CONFIG
+grid -> dynamo : GetItem GRID#<gridId> OBSTACLE#<x>#<y>
+grid -> rover : { allowed: false, reason: "obstacle" }
+
+note right of rover : Rover stops at last\nsafe position
+
+rover -> dynamo : PutItem ROVER#<roverId> STATE\n{ gridId, x, y, heading }
+rover -> eb : PutEvents ObstacleDetected\n{ roverId, x, y, heading, blockedAt }
+note right of rover : Publish failure is logged\nand swallowed
+rover -> cmd : { x, y, heading, status: "BLOCKED", reason: "obstacle" }
+cmd -> apigw : { x, y, heading, status: "BLOCKED", reason: "obstacle" }
+apigw -> operator : 200 OK\n{ x, y, heading, status: "BLOCKED", reason: "obstacle" }
+
+@enduml
