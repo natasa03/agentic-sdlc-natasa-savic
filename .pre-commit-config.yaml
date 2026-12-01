@@ -46,3 +46,10 @@ repos:
         language: system
         stages: [commit-msg]
         always_run: true
+
+      - id: plantuml-validation
+        name: PlantUML SVG generation
+        entry: bash scripts/hooks/validate-plantuml.sh
+        language: system
+        files: '\.puml$'
+        pass_filenames: false
