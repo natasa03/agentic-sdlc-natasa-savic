@@ -1,6 +1,7 @@
 """Tests for the Command Orchestrator (COMMAND-BE-001.4)."""
 
 import json
+import logging
 
 from src.command_handler import handle
 from src.command_orchestrator import orchestrate
@@ -58,3 +59,35 @@ def test_command_be_001_4_s2_rover_lambda_returns_404_handler_returns_404():
     assert response["statusCode"] == 404
     # AND the body is {"error": "Rover rover-99 not found"}
     assert json.loads(response["body"]) == {"error": "Rover rover-99 not found"}
+
+
+def test_command_be_001_4_s3_invoke_fails_handler_returns_500(caplog):
+    """COMMAND-BE-001.4-S3"""
+    # GIVEN the Command Validator has passed the command list ["M"]
+    # and the Lambda invoke call raises an infrastructure exception
+    event = {
+        "pathParameters": {"roverId": "rover-1"},
+        "body": json.dumps({"commands": "M"}),
+    }
+
+    def fake_invoke_rover(rover_id, commands):
+        raise RuntimeError("connection timeout")
+
+    def fake_orchestrate(rover_id, commands):
+        return orchestrate(rover_id, ["M"], fake_invoke_rover)
+
+    # WHEN the Command Handler processes the error
+    with caplog.at_level(logging.ERROR, logger="src.command_orchestrator"):
+        response = handle(event, fake_orchestrate)
+
+    # THEN an ERROR-level log record is emitted by the orchestrator's logger
+    assert any(
+        r.name == "src.command_orchestrator" and r.levelno == logging.ERROR
+        for r in caplog.records
+    )
+    # AND the handler returns HTTP 500 Internal Server Error
+    assert response["statusCode"] == 500
+    # AND the body is exactly {"error": "Internal error"}
+    assert json.loads(response["body"]) == {"error": "Internal error"}
+    # AND no stack trace appears in the response body
+    assert "Traceback" not in response["body"]

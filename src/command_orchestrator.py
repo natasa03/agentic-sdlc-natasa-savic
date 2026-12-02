@@ -1,6 +1,9 @@
 """Command Orchestrator — invokes Rover Lambda and returns the result."""
 
+import logging
 from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
 
 
 class RoverNotFoundError(Exception):
@@ -12,12 +15,20 @@ class RoverNotFoundError(Exception):
     """
 
 
+class RoverInvokeError(Exception):
+    """Raised when the Rover Lambda invoke call fails with an infrastructure error."""
+
+
 def orchestrate(
     rover_id: str,
     commands: list[str],
     invoke_rover: Callable[[str, list[str]], dict],
 ) -> dict:
-    result = invoke_rover(rover_id, commands)
+    try:
+        result = invoke_rover(rover_id, commands)
+    except Exception as exc:
+        logger.error("Rover Lambda invoke failed for rover_id=%s: %s", rover_id, exc)
+        raise RoverInvokeError(str(exc)) from exc
 
     if "error" in result:
         # ASSUMPTION: a payload with an "error" key means Rover Lambda returned

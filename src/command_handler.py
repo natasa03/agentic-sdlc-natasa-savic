@@ -2,7 +2,7 @@
 
 import json
 
-from src.command_orchestrator import RoverNotFoundError
+from src.command_orchestrator import RoverInvokeError, RoverNotFoundError
 
 
 def handle(event, orchestrate):
@@ -16,4 +16,9 @@ def handle(event, orchestrate):
         return {
             "statusCode": 404,
             "body": json.dumps({"error": str(exc)}),
+        }
+    except RoverInvokeError:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({"error": "Internal error"}),
         }
