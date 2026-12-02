@@ -11,7 +11,7 @@ def handle(event, orchestrate):
     commands = body["commands"]
 
     try:
-        orchestrate(rover_id, commands)
+        result = orchestrate(rover_id, commands)
     except RoverNotFoundError as exc:
         return {
             "statusCode": 404,
@@ -22,3 +22,8 @@ def handle(event, orchestrate):
             "statusCode": 500,
             "body": json.dumps({"error": "Internal error"}),
         }
+
+    return {
+        "statusCode": 200,
+        "body": json.dumps(result),
+    }
