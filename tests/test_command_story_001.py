@@ -77,3 +77,39 @@ def test_command_story_001_s1_happy_path_rover_reaches_final_position():
     assert store["rover-1"]["x"] == 1
     assert store["rover-1"]["y"] == 2
     assert store["rover-1"]["heading"] == "E"
+
+
+# ---------------------------------------------------------------------------
+# COMMAND-STORY-001-S2
+# ---------------------------------------------------------------------------
+
+
+def test_command_story_001_s2_rover_not_found_returns_404_and_writes_nothing():
+    """COMMAND-STORY-001-S2"""
+    # GIVEN a valid JWT is present in the Authorization header —
+    # JWT validation is performed by API Gateway and is not verifiable locally.
+
+    # AND no rover with id rover-99 exists —
+    # represented here by an empty in-memory store instead of DynamoDB.
+    store = {}
+    store_before = dict(store)
+    fake_rover = make_fake_rover(store)
+    handler = build_handler(fake_rover)
+
+    event = {
+        "pathParameters": {"roverId": "rover-99"},
+        "body": json.dumps({"commands": "M"}),
+    }
+
+    # WHEN POST /rovers/rover-99/commands is called
+    response = handler(event)
+
+    # THEN the response status is 404 Not Found
+    assert response["statusCode"] == 404
+
+    # AND the response body is {"error": "Rover rover-99 not found"}
+    assert json.loads(response["body"]) == {"error": "Rover rover-99 not found"}
+
+    # AND no DynamoDB write occurred —
+    # asserted here as the in-memory store being unchanged from before the call.
+    assert store == store_before
