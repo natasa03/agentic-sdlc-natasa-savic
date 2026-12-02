@@ -133,180 +133,89 @@ Parent: ROVER-STORY-001. Architecture: Chapter 8 §8.2.
 
 ### INFRA sub-stories
 
-#### ROVER-INFRA-001.1: SAM template defines the Rover Lambda function with required settings
-Parent: ROVER-STORY-001. Architecture: Chapter 7 §7.2–7.3, ADR-001.
+#### ROVER-INFRA-001.1: Dockerfile builds successfully on python:3.12-slim
+Parent: ROVER-STORY-001. Source: `Dockerfile`.
 
-##### SCENARIO 1: SAM template contains the correct Lambda configuration
+##### SCENARIO 1: Docker build exits with code 0
 
 **Scenario ID:** ROVER-INFRA-001.1-S1
-**Architecture:** Chapter 7 §7.2, Chapter 7 §7.3
+**Source:** `Dockerfile`
 
 **GIVEN**
-* The SAM template is the source of truth for all infrastructure
+* The repository root contains a valid `Dockerfile` based on the `python:3.12-slim` image
+* The working directory is the repository root
 
 **WHEN**
-* The SAM template is inspected
+* `docker build -t kata-tests .` is executed
 
 **THEN**
-* A resource of type `AWS::Serverless::Function` exists for Rover Lambda
-* `Runtime` is `python3.12`
-* `MemorySize` is `128`
-* `Timeout` is `10`
-* `Tracing` is `Active`
-* Environment variables include `TABLE_NAME`, `EVENT_BUS_NAME`, `POWERTOOLS_SERVICE_NAME`, and `LOG_LEVEL`
+* The command exits with code `0`
+* No build step produces an error message
 
 ---
 
-#### ROVER-INFRA-001.2: API Gateway route PUT /rovers/{roverId} is wired to Rover Lambda with Cognito Authoriser
-Parent: ROVER-STORY-001. Architecture: Chapter 5 §5.1, Chapter 7 §7.2, Chapter 8 §8.1, ADR-006.
+#### ROVER-INFRA-001.2: Test suite runs inside the container and exits with code 0
+Parent: ROVER-STORY-001. Source: `Dockerfile`, `scripts/hooks/docker-test.sh`.
 
-##### SCENARIO 1: Route and authoriser are present in the SAM template
+##### SCENARIO 1: pytest passes inside the container
 
 **Scenario ID:** ROVER-INFRA-001.2-S1
-**Architecture:** Chapter 5 §5.1, Chapter 7 §7.2, Chapter 8 §8.1
+**Source:** `Dockerfile`, `scripts/hooks/docker-test.sh`
 
 **GIVEN**
-* The SAM template is the source of truth for all infrastructure
+* The image `kata-tests` has been built successfully (ROVER-INFRA-001.1-S1 passes)
 
 **WHEN**
-* The SAM template is inspected
+* `docker run --rm kata-tests` is executed
 
 **THEN**
-* The `Events` section of Rover Lambda includes an `Api` event with `Method: PUT` and `Path: /rovers/{roverId}`
-* The API Gateway resource has a `CognitoAuthorizer` attached to that route
-* The authoriser references the Operators User Pool ARN
+* pytest runs inside the container
+* The container exits with code `0`
+* The pytest output reports zero failures and zero errors
 
 ---
 
-#### ROVER-INFRA-001.3: DynamoDB MarsRover table is defined — reference to COMMAND-INFRA-001.3
-Parent: ROVER-STORY-001. Architecture: Chapter 5 §5.5, Chapter 7 §7.2, ADR-002.
+#### ROVER-INFRA-001.3: Dependencies from requirements.txt are installed with pip --no-cache-dir and pytest is importable
+Parent: ROVER-STORY-001. Source: `Dockerfile`, `requirements.txt`.
 
-The `MarsRoverTable` DynamoDB resource is defined once in the SAM template and verified in COMMAND-INFRA-001.3-S1. Rover Lambda shares the same table under the `ROVER#` key prefix (Chapter 5 §5.5). This sub-story confirms that Rover Lambda's access to the table is correctly wired via the `TABLE_NAME` environment variable.
-
-##### SCENARIO 1: Rover Lambda receives the table name via environment variable
+##### SCENARIO 1: pytest is importable after the build
 
 **Scenario ID:** ROVER-INFRA-001.3-S1
-**Architecture:** Chapter 5 §5.5, Chapter 7 §7.3, Chapter 8 §8.5
+**Source:** `Dockerfile`, `requirements.txt`
 
 **GIVEN**
-* The SAM template defines Rover Lambda
+* `requirements.txt` lists all runtime and test dependencies including `pytest`
+* The `Dockerfile` installs them with `pip install --no-cache-dir -r requirements.txt`
 
 **WHEN**
-* The SAM template is inspected
+* `docker run --rm kata-tests python -c "import pytest"` is executed
 
 **THEN**
-* The `TABLE_NAME` environment variable on Rover Lambda resolves to the same `MarsRoverTable` resource as defined in COMMAND-INFRA-001.3
+* The command exits with code `0`
+* No `ModuleNotFoundError` is produced
 
 ---
 
-#### ROVER-INFRA-001.4: Rover Lambda IAM role grants only the permissions it needs
-Parent: ROVER-STORY-001. Architecture: Chapter 7 §7.4.
+#### ROVER-INFRA-001.4: Project structure supports pytest discovery without extra arguments
+Parent: ROVER-STORY-001. Source: `src/`, `tests/`.
 
-##### SCENARIO 1: Execution role is least-privilege
+##### SCENARIO 1: pytest discovers tests without extra configuration flags
 
 **Scenario ID:** ROVER-INFRA-001.4-S1
-**Architecture:** Chapter 7 §7.4
+**Source:** `src/`, `tests/`
 
 **GIVEN**
-* The SAM template defines the Rover Lambda execution role (explicit or via SAM policy)
+* Implementation modules live under `src/`
+* Test files matching `test_*.py` live under `tests/`
+* No `-p`, `--rootdir`, or other discovery flags are passed
 
 **WHEN**
-* The IAM policy attached to that role is inspected
+* `docker run --rm kata-tests` runs pytest with no extra arguments
 
 **THEN**
-* The role grants `dynamodb:GetItem` and `dynamodb:PutItem` on the `MarsRoverTable` ARN
-* The role grants `lambda:InvokeFunction` on the Grid Lambda ARN
-* The role grants `events:PutEvents` on the `mars-rover-events` bus ARN
-* The role does not grant any other permissions
-
----
-
-#### ROVER-INFRA-001.5: EventBridge bus is defined in the SAM template
-Parent: ROVER-STORY-001. Architecture: Chapter 4 §4.3, Chapter 5 §5.3, Chapter 7 §7.2, ADR-005.
-
-Although event publishing is not exercised by rover placement itself, the EventBridge bus is a dependency of Rover Lambda's IAM role and environment variable (Chapter 7 §7.3–7.4) and must exist in the SAM template before Rover Lambda can be deployed.
-
-##### SCENARIO 1: EventBridge custom bus is defined in the SAM template
-
-**Scenario ID:** ROVER-INFRA-001.5-S1
-**Architecture:** Chapter 7 §7.2, Chapter 4 §4.3
-
-**GIVEN**
-* The SAM template is the source of truth for all infrastructure
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* A resource of type `AWS::Events::EventBus` named `mars-rover-events` exists
-* The `EVENT_BUS_NAME` environment variable on Rover Lambda resolves to that resource
-
----
-
-#### ROVER-INFRA-001.6: Structured logging, X-Ray tracing, and CloudWatch alarms for Rover Lambda
-Parent: ROVER-STORY-001. Architecture: Chapter 7 §7.3, Chapter 8 §8.3–8.4, ADR-007.
-
-##### SCENARIO 1: X-Ray tracing is active
-
-**Scenario ID:** ROVER-INFRA-001.6-S1
-**Architecture:** Chapter 7 §7.3, Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines Rover Lambda
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* `Tracing: Active` is set on the Rover Lambda resource
-
-##### SCENARIO 2: CloudWatch error alarm is defined for Rover Lambda
-
-**Scenario ID:** ROVER-INFRA-001.6-S2
-**Architecture:** Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines CloudWatch alarms
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* A `AWS::CloudWatch::Alarm` resource exists that monitors the `Errors` metric for Rover Lambda
-* The alarm threshold is ≥ 1 error in a 1-minute period
-* The alarm action targets the Ops SNS topic
-
-##### SCENARIO 3: CloudWatch p99 duration alarm is defined for Rover Lambda
-
-**Scenario ID:** ROVER-INFRA-001.6-S3
-**Architecture:** Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines CloudWatch alarms
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* A `AWS::CloudWatch::Alarm` resource exists that monitors the `Duration` p99 metric for Rover Lambda
-* The alarm threshold is ≥ 8000 ms
-* The alarm action targets the Ops SNS topic
-
-##### SCENARIO 4: Structured log entry is written on each invocation
-
-**Scenario ID:** ROVER-INFRA-001.6-S4
-**Architecture:** Chapter 8 §8.3, ADR-007
-
-**GIVEN**
-* Rover Lambda is invoked with a valid request
-
-**WHEN**
-* The invocation completes
-
-**THEN**
-* CloudWatch Logs contains a JSON log entry with fields `timestamp`, `level`, `service`, `cold_start`, `function_request_id`, `message`, and `rover_id`
-* The `service` field equals the value of `POWERTOOLS_SERVICE_NAME`
-* No JWT claim fields appear in the log entry
+* pytest collects at least one test item
+* No "no tests ran" or "collection error" appears in the output
+* The process exits with code `0`
 
 ---
 
@@ -319,12 +228,7 @@ Parent: ROVER-STORY-001. Architecture: Chapter 7 §7.3, Chapter 8 §8.3–8.4, A
 | ROVER-BE-001.1-S1 | ROVER-BE-001.1 | Ch 5 §5.3 | Handler extracts roverId, gridId, x, y, heading; calls Rover Repository |
 | ROVER-BE-001.2-S1 | ROVER-BE-001.2 | Ch 5 §5.5 | PutItem with PK=ROVER#rover-1, SK=STATE, gridId, x=0, y=0, heading="N" |
 | ROVER-BE-001.3-S1 | ROVER-BE-001.3 | Ch 8 §8.2 | 500 returned, ERROR logged, no stack trace in body |
-| ROVER-INFRA-001.1-S1 | ROVER-INFRA-001.1 | Ch 7 §7.2–7.3 | SAM resource has python3.12, 128 MB, 10 s, Tracing:Active, env vars |
-| ROVER-INFRA-001.2-S1 | ROVER-INFRA-001.2 | Ch 5 §5.1, Ch 7 §7.2, Ch 8 §8.1 | PUT /rovers/{roverId} route exists with CognitoAuthorizer |
-| ROVER-INFRA-001.3-S1 | ROVER-INFRA-001.3 | Ch 5 §5.5, Ch 7 §7.3, Ch 8 §8.5 | TABLE_NAME env var resolves to MarsRoverTable |
-| ROVER-INFRA-001.4-S1 | ROVER-INFRA-001.4 | Ch 7 §7.4 | Role has GetItem+PutItem on MarsRoverTable, lambda:Invoke on Grid Lambda, events:PutEvents on mars-rover-events |
-| ROVER-INFRA-001.5-S1 | ROVER-INFRA-001.5 | Ch 7 §7.2, Ch 4 §4.3 | AWS::Events::EventBus named mars-rover-events exists; EVENT_BUS_NAME resolves to it |
-| ROVER-INFRA-001.6-S1 | ROVER-INFRA-001.6 | Ch 7 §7.3, Ch 8 §8.4 | Tracing:Active present in SAM resource |
-| ROVER-INFRA-001.6-S2 | ROVER-INFRA-001.6 | Ch 8 §8.4 | Errors alarm ≥ 1/min → SNS |
-| ROVER-INFRA-001.6-S3 | ROVER-INFRA-001.6 | Ch 8 §8.4 | Duration p99 alarm ≥ 8000 ms → SNS |
-| ROVER-INFRA-001.6-S4 | ROVER-INFRA-001.6 | Ch 8 §8.3, ADR-007 | CloudWatch log entry has all mandatory fields including rover_id, no JWT claims |
+| ROVER-INFRA-001.1-S1 | ROVER-INFRA-001.1 | `Dockerfile` | `docker build -t kata-tests .` exits code 0 |
+| ROVER-INFRA-001.2-S1 | ROVER-INFRA-001.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
+| ROVER-INFRA-001.3-S1 | ROVER-INFRA-001.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
+| ROVER-INFRA-001.4-S1 | ROVER-INFRA-001.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |
