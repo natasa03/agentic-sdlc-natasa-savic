@@ -1,5 +1,8 @@
 """Tests for the Command Orchestrator (COMMAND-BE-001.4)."""
 
+import json
+
+from src.command_handler import handle
 from src.command_orchestrator import orchestrate
 
 
@@ -26,3 +29,32 @@ def test_command_be_001_4_s1_rover_lambda_returns_ok_orchestrator_propagates_pos
     # unchanged, and the fake was called once with ("rover-1", ["M", "M"])
     assert result == {"x": 0, "y": 2, "heading": "N", "status": "OK"}
     assert calls == [("rover-1", ["M", "M"])]
+
+
+def test_command_be_001_4_s2_rover_lambda_returns_404_handler_returns_404():
+    """COMMAND-BE-001.4-S2"""
+    # ASSUMPTION: invoke_rover returns a flat payload dict with no statusCode key.
+    # When the orchestrator sees an "error" key it raises RoverNotFoundError(message).
+    # The handler catches RoverNotFoundError and returns HTTP 404.
+
+    # GIVEN the Command Validator has passed the command list ["M"]
+    # and Rover Lambda returns the 404 payload {"error": "Rover rover-99 not found"}
+    event = {
+        "pathParameters": {"roverId": "rover-99"},
+        "body": json.dumps({"commands": "M"}),
+    }
+
+    def fake_invoke_rover(rover_id, commands):
+        # ASSUMPTION: flat payload, no statusCode wrapper
+        return {"error": f"Rover {rover_id} not found"}
+
+    def fake_orchestrate(rover_id, commands):
+        return orchestrate(rover_id, ["M"], fake_invoke_rover)
+
+    # WHEN the Command Handler is invoked
+    response = handle(event, fake_orchestrate)
+
+    # THEN the handler returns HTTP 404 Not Found
+    assert response["statusCode"] == 404
+    # AND the body is {"error": "Rover rover-99 not found"}
+    assert json.loads(response["body"]) == {"error": "Rover rover-99 not found"}
