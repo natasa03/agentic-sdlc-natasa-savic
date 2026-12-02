@@ -185,165 +185,89 @@ Parent: COMMAND-STORY-001. Architecture: Chapter 4 §4.3, Chapter 5 §5.2, ADR-0
 
 ### INFRA sub-stories
 
-#### COMMAND-INFRA-001.1: SAM template defines the Command Lambda function with required settings
-Parent: COMMAND-STORY-001. Architecture: Chapter 7 §7.2–7.3, ADR-001.
+#### COMMAND-INFRA-001.1: Dockerfile builds successfully on python:3.12-slim
+Parent: COMMAND-STORY-001. Source: `Dockerfile`.
 
-##### SCENARIO 1: SAM template contains the correct Lambda configuration
+##### SCENARIO 1: Docker build exits with code 0
 
 **Scenario ID:** COMMAND-INFRA-001.1-S1
-**Architecture:** Chapter 7 §7.2, Chapter 7 §7.3
+**Source:** `Dockerfile`
 
 **GIVEN**
-* The SAM template is the source of truth for all infrastructure
+* The repository root contains a valid `Dockerfile` based on the `python:3.12-slim` image
+* The working directory is the repository root
 
 **WHEN**
-* The SAM template is inspected
+* `docker build -t kata-tests .` is executed
 
 **THEN**
-* A resource of type `AWS::Serverless::Function` exists for Command Lambda
-* `Runtime` is `python3.12`
-* `MemorySize` is `128`
-* `Timeout` is `10`
-* `Tracing` is `Active`
-* Environment variables include `TABLE_NAME`, `EVENT_BUS_NAME`, `POWERTOOLS_SERVICE_NAME`, and `LOG_LEVEL`
+* The command exits with code `0`
+* No build step produces an error message
 
 ---
 
-#### COMMAND-INFRA-001.2: API Gateway route POST /rovers/{roverId}/commands is wired to Command Lambda with Cognito Authoriser
-Parent: COMMAND-STORY-001. Architecture: Chapter 5 §5.1, Chapter 7 §7.2, Chapter 8 §8.1, ADR-006.
+#### COMMAND-INFRA-001.2: Test suite runs inside the container and exits with code 0
+Parent: COMMAND-STORY-001. Source: `Dockerfile`, `scripts/hooks/docker-test.sh`.
 
-##### SCENARIO 1: Route and authoriser are present in the SAM template
+##### SCENARIO 1: pytest passes inside the container
 
 **Scenario ID:** COMMAND-INFRA-001.2-S1
-**Architecture:** Chapter 5 §5.1, Chapter 7 §7.2, Chapter 8 §8.1
+**Source:** `Dockerfile`, `scripts/hooks/docker-test.sh`
 
 **GIVEN**
-* The SAM template is the source of truth for all infrastructure
+* The image `kata-tests` has been built successfully (COMMAND-INFRA-001.1-S1 passes)
 
 **WHEN**
-* The SAM template is inspected
+* `docker run --rm kata-tests` is executed
 
 **THEN**
-* The `Events` section of Command Lambda includes an `Api` event with `Method: POST` and `Path: /rovers/{roverId}/commands`
-* The API Gateway resource has a `CognitoAuthorizer` attached to that route
-* The authoriser references the Operators User Pool ARN
+* pytest runs inside the container
+* The container exits with code `0`
+* The pytest output reports zero failures and zero errors
 
 ---
 
-#### COMMAND-INFRA-001.3: DynamoDB MarsRover table is defined with the correct key schema and billing mode
-Parent: COMMAND-STORY-001. Architecture: Chapter 5 §5.5, Chapter 7 §7.2, ADR-002.
+#### COMMAND-INFRA-001.3: Dependencies from requirements.txt are installed with pip --no-cache-dir and pytest is importable
+Parent: COMMAND-STORY-001. Source: `Dockerfile`, `requirements.txt`.
 
-##### SCENARIO 1: Table resource is correct in the SAM template
+##### SCENARIO 1: pytest is importable after the build
 
 **Scenario ID:** COMMAND-INFRA-001.3-S1
-**Architecture:** Chapter 5 §5.5, Chapter 7 §7.2
+**Source:** `Dockerfile`, `requirements.txt`
 
 **GIVEN**
-* The SAM template is the source of truth for all infrastructure
+* `requirements.txt` lists all runtime and test dependencies including `pytest`
+* The `Dockerfile` installs them with `pip install --no-cache-dir -r requirements.txt`
 
 **WHEN**
-* The SAM template is inspected
+* `docker run --rm kata-tests python -c "import pytest"` is executed
 
 **THEN**
-* A resource of type `AWS::DynamoDB::Table` (or `AWS::Serverless::SimpleTable`) named `MarsRoverTable` exists
-* The primary key is a composite key: `PK` (String, HASH) and `SK` (String, RANGE)
-* `BillingMode` is `PAY_PER_REQUEST`
-* `PointInTimeRecoverySpecification` has `PointInTimeRecoveryEnabled: true`
+* The command exits with code `0`
+* No `ModuleNotFoundError` is produced
 
 ---
 
-#### COMMAND-INFRA-001.4: Command Lambda IAM role grants only the permissions it needs
-Parent: COMMAND-STORY-001. Architecture: Chapter 7 §7.4.
+#### COMMAND-INFRA-001.4: Project structure supports pytest discovery without extra arguments
+Parent: COMMAND-STORY-001. Source: `src/`, `tests/`.
 
-##### SCENARIO 1: Execution role is least-privilege
+##### SCENARIO 1: pytest discovers tests without extra configuration flags
 
 **Scenario ID:** COMMAND-INFRA-001.4-S1
-**Architecture:** Chapter 7 §7.4
+**Source:** `src/`, `tests/`
 
 **GIVEN**
-* The SAM template defines the Command Lambda execution role (explicit or via SAM policy)
+* Implementation modules live under `src/`
+* Test files matching `test_*.py` live under `tests/`
+* No `-p`, `--rootdir`, or other discovery flags are passed
 
 **WHEN**
-* The IAM policy attached to that role is inspected
+* `docker run --rm kata-tests` runs pytest with no extra arguments
 
 **THEN**
-* The role grants `lambda:InvokeFunction` on the Rover Lambda ARN
-* The role does not grant any `dynamodb:*` permission
-* The role does not grant `events:PutEvents`
-
----
-
-#### COMMAND-INFRA-001.5: EventBridge events — not applicable
-Parent: COMMAND-STORY-001. Architecture: Chapter 4 §4.3, Chapter 5 §5.3.
-
-Command Lambda does not publish or consume EventBridge events. Event publishing is performed by Rover Lambda (Chapter 4 §4.3, Chapter 5 §5.3). No EventBridge resource is needed in this sub-story.
-
----
-
-#### COMMAND-INFRA-001.6: Structured logging, X-Ray tracing, and CloudWatch alarms for Command Lambda
-Parent: COMMAND-STORY-001. Architecture: Chapter 7 §7.3, Chapter 8 §8.3–8.4, ADR-007.
-
-##### SCENARIO 1: X-Ray tracing is active
-
-**Scenario ID:** COMMAND-INFRA-001.6-S1
-**Architecture:** Chapter 7 §7.3, Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines Command Lambda
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* `Tracing: Active` is set on the Command Lambda resource
-
-##### SCENARIO 2: CloudWatch error alarm is defined for Command Lambda
-
-**Scenario ID:** COMMAND-INFRA-001.6-S2
-**Architecture:** Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines CloudWatch alarms
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* A `AWS::CloudWatch::Alarm` resource exists that monitors the `Errors` metric for Command Lambda
-* The alarm threshold is ≥ 1 error in a 1-minute period
-* The alarm action targets the Ops SNS topic
-
-##### SCENARIO 3: CloudWatch p99 duration alarm is defined for Command Lambda
-
-**Scenario ID:** COMMAND-INFRA-001.6-S3
-**Architecture:** Chapter 8 §8.4
-
-**GIVEN**
-* The SAM template defines CloudWatch alarms
-
-**WHEN**
-* The SAM template is inspected
-
-**THEN**
-* A `AWS::CloudWatch::Alarm` resource exists that monitors the `Duration` p99 metric for Command Lambda
-* The alarm threshold is ≥ 8000 ms
-* The alarm action targets the Ops SNS topic
-
-##### SCENARIO 4: Structured log entry is written on each invocation
-
-**Scenario ID:** COMMAND-INFRA-001.6-S4
-**Architecture:** Chapter 8 §8.3, ADR-007
-
-**GIVEN**
-* Command Lambda is invoked with a valid request
-
-**WHEN**
-* The invocation completes
-
-**THEN**
-* CloudWatch Logs contains a JSON log entry with fields `timestamp`, `level`, `service`, `cold_start`, `function_request_id`, `message`, and `rover_id`
-* The `service` field equals the value of `POWERTOOLS_SERVICE_NAME`
-* No JWT claim fields appear in the log entry
+* pytest collects at least one test item
+* No "no tests ran" or "collection error" appears in the output
+* The process exits with code `0`
 
 ---
 
@@ -359,11 +283,7 @@ Parent: COMMAND-STORY-001. Architecture: Chapter 7 §7.3, Chapter 8 §8.3–8.4,
 | COMMAND-BE-001.4-S1 | COMMAND-BE-001.4 | Ch 4 §4.3, ADR-004 | Orchestrator invokes Rover Lambda (RequestResponse), returns OK position |
 | COMMAND-BE-001.4-S2 | COMMAND-BE-001.4 | Ch 8 §8.2, Ch 8 §8.6 | 404 propagated to caller |
 | COMMAND-BE-001.4-S3 | COMMAND-BE-001.4 | Ch 8 §8.2 | 500 returned, no stack trace in body, ERROR logged |
-| COMMAND-INFRA-001.1-S1 | COMMAND-INFRA-001.1 | Ch 7 §7.2–7.3 | SAM resource has python3.12, 128 MB, 10 s, Tracing:Active, env vars |
-| COMMAND-INFRA-001.2-S1 | COMMAND-INFRA-001.2 | Ch 5 §5.1, Ch 7 §7.2, Ch 8 §8.1 | POST route exists with CognitoAuthorizer |
-| COMMAND-INFRA-001.3-S1 | COMMAND-INFRA-001.3 | Ch 5 §5.5, Ch 7 §7.2 | DynamoDB table has composite PK/SK, PAY_PER_REQUEST, PITR enabled |
-| COMMAND-INFRA-001.4-S1 | COMMAND-INFRA-001.4 | Ch 7 §7.4 | Role has lambda:InvokeFunction on Rover Lambda only; no dynamodb or events permissions |
-| COMMAND-INFRA-001.6-S1 | COMMAND-INFRA-001.6 | Ch 7 §7.3, Ch 8 §8.4 | Tracing:Active present in SAM resource |
-| COMMAND-INFRA-001.6-S2 | COMMAND-INFRA-001.6 | Ch 8 §8.4 | Errors alarm ≥ 1/min → SNS |
-| COMMAND-INFRA-001.6-S3 | COMMAND-INFRA-001.6 | Ch 8 §8.4 | Duration p99 alarm ≥ 8000 ms → SNS |
-| COMMAND-INFRA-001.6-S4 | COMMAND-INFRA-001.6 | Ch 8 §8.3, ADR-007 | CloudWatch log entry has all mandatory fields, no JWT claims |
+| COMMAND-INFRA-001.1-S1 | COMMAND-INFRA-001.1 | `Dockerfile` | `docker build -t kata-tests .` exits code 0 |
+| COMMAND-INFRA-001.2-S1 | COMMAND-INFRA-001.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
+| COMMAND-INFRA-001.3-S1 | COMMAND-INFRA-001.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
+| COMMAND-INFRA-001.4-S1 | COMMAND-INFRA-001.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |
