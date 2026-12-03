@@ -1,4 +1,7 @@
-"""Movement Service tests — ROVER-BE-002.2, ROVER-BE-002.3, GRID-BE-002.3."""
+"""Movement Service tests.
+
+Covers ROVER-BE-002.2, ROVER-BE-002.3, GRID-BE-002.3 and GRID-BE-003.3.
+"""
 
 from src.movement_service import apply_commands
 
@@ -117,3 +120,40 @@ def test_rover_be_002_2_s1_turn_left_cycles_n_w_s_e_n():
     assert after_l3 == {"x": 0, "y": 0, "heading": "E"}
     # After the fourth L: heading="N", x=0, y=0
     assert after_l4 == {"x": 0, "y": 0, "heading": "N"}
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-003.3-S1
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_003_3_s1_check_move_obstacle_block_stops_the_sequence():
+    """GRID-BE-003.3-S1: obstacle block stops the command sequence."""
+    # GIVEN starting state is x=0, y=0, heading="N"
+    calls = []
+
+    # AND check_move is an injected callable that returns
+    # {"allowed": False, "reason": "obstacle"} for position (0, 1)
+    # and {"allowed": True} for all others
+    def check_move(x, y):
+        calls.append((x, y))
+        if (x, y) == (0, 1):
+            return {"allowed": False, "reason": "obstacle"}
+        return {"allowed": True}
+
+    # WHEN apply_commands applies ["M", "M"] with the injected check_move
+    result = apply_commands(
+        {"x": 0, "y": 0, "heading": "N"}, ["M", "M"], check_move=check_move
+    )
+
+    # THEN the return value is
+    # {"x": 0, "y": 0, "heading": "N", "status": "BLOCKED", "reason": "obstacle"}
+    assert result == {
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "obstacle",
+    }
+    # AND the second M is never evaluated (check_move saw only (0, 1))
+    assert calls == [(0, 1)]
