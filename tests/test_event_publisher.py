@@ -33,3 +33,40 @@ def test_rover_be_003_1_s1_publish_called_with_rover_moved_payload():
         "y": 2,
         "heading": "N",
     }
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-003.2-S1
+# ---------------------------------------------------------------------------
+
+
+def test_rover_be_003_2_s1_obstacle_block_publishes_obstacle_detected():
+    """ROVER-BE-003.2-S1: an obstacle block publishes ObstacleDetected."""
+    # GIVEN the movement result has status="BLOCKED", reason="obstacle",
+    # x=0, y=0, heading="N" and the blocked position (attempted move
+    # target) is x=0, y=1
+    result = {
+        "roverId": "rover-1",
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "obstacle",
+        "blockedAt": {"x": 0, "y": 1},
+    }
+    published = []
+    publish = published.append
+
+    # WHEN the Event Publisher runs
+    publish_event(result, publish)
+
+    # THEN publish is called once with the ObstacleDetected payload
+    assert len(published) == 1
+    assert published[0] == {
+        "event": "ObstacleDetected",
+        "roverId": "rover-1",
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+        "blockedAt": {"x": 0, "y": 1},
+    }

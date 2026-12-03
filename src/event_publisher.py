@@ -12,6 +12,19 @@ def publish_event(result, publish):
     Returns:
         The result dict, unchanged.
     """
+    if result["status"] == "BLOCKED" and result["reason"] == "obstacle":
+        publish(
+            {
+                "event": "ObstacleDetected",
+                "roverId": result["roverId"],
+                "x": result["x"],
+                "y": result["y"],
+                "heading": result["heading"],
+                "blockedAt": result["blockedAt"],
+            }
+        )
+        return result
+
     publish(
         {
             "event": "RoverMoved",
