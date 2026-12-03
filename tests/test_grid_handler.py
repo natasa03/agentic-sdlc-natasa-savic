@@ -138,3 +138,42 @@ def test_grid_be_003_2_s1_boundary_passes_obstacle_found_returns_blocked():
 
     # THEN the return value is {"allowed": False, "reason": "obstacle"}
     assert result == {"allowed": False, "reason": "obstacle"}
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-003.2-S2
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_003_2_s2_boundary_fails_obstacle_check_not_run():
+    """GRID-BE-003.2-S2"""
+
+    # GIVEN the table contains PK=GRID#grid-1, SK=CONFIG with width=5,
+    # height=5
+    def fake_get_grid(grid_id):
+        if grid_id == "grid-1":
+            return {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5}
+        return None
+
+    # AND a recording check_obstacle that returns {"allowed": True}
+    calls = []
+
+    def recording_check_obstacle(grid_id, x, y):
+        calls.append((grid_id, x, y))
+        return {"allowed": True}
+
+    # AND the invoke payload is {"gridId": "grid-1", "x": 5, "y": 0}
+    # (out of bounds)
+    payload = {"gridId": "grid-1", "x": 5, "y": 0}
+
+    # WHEN the Grid Handler processes the payload
+    result = check_move(
+        payload, fake_get_grid, check_boundary, recording_check_obstacle
+    )
+
+    # THEN the return value is {"allowed": False, "reason": "boundary"}
+    assert result == {"allowed": False, "reason": "boundary"}
+
+    # AND no GetItem for an OBSTACLE# key is issued (check_obstacle
+    # was never called)
+    assert calls == []
