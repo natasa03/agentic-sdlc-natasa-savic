@@ -35,6 +35,7 @@ then user stories, then test-driven code, all running with only Docker.
    user-stories/command
    user-stories/grid
    user-stories/rover
+   user-stories/auth
 
 Indices and tables
 ==================
