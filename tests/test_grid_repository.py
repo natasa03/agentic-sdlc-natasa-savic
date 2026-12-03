@@ -58,3 +58,25 @@ def test_grid_be_001_3_s1_obstacle_item_written_with_correct_key():
         {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5},
         {"PK": "GRID#grid-1", "SK": "OBSTACLE#2#3", "x": 2, "y": 3},
     ]
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-001.3-S2
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_001_3_s2_multiple_obstacles_produce_one_put_item_per_obstacle():
+    """GRID-BE-001.3-S2"""
+    # GIVEN gridId="grid-1" and obstacles [{"x": 1, "y": 1}, {"x": 3, "y": 4}]
+    table = FakeTable()
+
+    # WHEN the Grid Repository writes the obstacles
+    save_grid("grid-1", 5, 5, [{"x": 1, "y": 1}, {"x": 3, "y": 4}], table)
+
+    # THEN two PutItem calls are made: one for SK="OBSTACLE#1#1" and one for
+    # SK="OBSTACLE#3#4" (CONFIG is first, then the two obstacles in order)
+    assert table.items == [
+        {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5},
+        {"PK": "GRID#grid-1", "SK": "OBSTACLE#1#1", "x": 1, "y": 1},
+        {"PK": "GRID#grid-1", "SK": "OBSTACLE#3#4", "x": 3, "y": 4},
+    ]
