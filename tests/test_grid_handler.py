@@ -1,4 +1,7 @@
-"""Tests for the Grid Handler (GRID-BE-001.1, GRID-BE-001.4, GRID-BE-002.2)."""
+"""Grid Handler tests.
+
+Covers GRID-BE-001.1, GRID-BE-001.4, GRID-BE-002.2 and GRID-BE-003.2.
+"""
 
 import json
 
@@ -104,3 +107,34 @@ def test_grid_be_002_2_s2_move_check_out_of_bounds_position_returns_blocked():
 
     # THEN the return value is {"allowed": False, "reason": "boundary"}
     assert result == {"allowed": False, "reason": "boundary"}
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-003.2-S1
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_003_2_s1_boundary_passes_obstacle_found_returns_blocked():
+    """GRID-BE-003.2-S1"""
+
+    # GIVEN the table contains PK=GRID#grid-1, SK=CONFIG with width=5,
+    # height=5
+    def fake_get_grid(grid_id):
+        if grid_id == "grid-1":
+            return {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5}
+        return None
+
+    # AND the table contains PK=GRID#grid-1, SK=OBSTACLE#2#2 with x=2, y=2
+    def fake_check_obstacle(grid_id, x, y):
+        if (grid_id, x, y) == ("grid-1", 2, 2):
+            return {"allowed": False, "reason": "obstacle"}
+        return {"allowed": True}
+
+    # AND the invoke payload is {"gridId": "grid-1", "x": 2, "y": 2}
+    payload = {"gridId": "grid-1", "x": 2, "y": 2}
+
+    # WHEN the Grid Handler processes the payload
+    result = check_move(payload, fake_get_grid, check_boundary, fake_check_obstacle)
+
+    # THEN the return value is {"allowed": False, "reason": "obstacle"}
+    assert result == {"allowed": False, "reason": "obstacle"}
