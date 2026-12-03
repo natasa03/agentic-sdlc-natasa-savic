@@ -1,4 +1,4 @@
-"""Movement Service tests — ROVER-BE-002.2, ROVER-BE-002.3."""
+"""Movement Service tests — ROVER-BE-002.2, ROVER-BE-002.3, GRID-BE-002.3."""
 
 from src.movement_service import apply_commands
 
@@ -57,6 +57,43 @@ def test_rover_be_002_2_s2_turn_right_cycles_n_e_s_w_n():
     assert after_r3 == {"x": 0, "y": 0, "heading": "W"}
     # After the fourth R: heading="N", x=0, y=0
     assert after_r4 == {"x": 0, "y": 0, "heading": "N"}
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-002.3-S1 (boundary side)
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_002_3_s1_check_move_boundary_block_stops_the_sequence():
+    """GRID-BE-002.3-S1: boundary block stops the command sequence."""
+    # GIVEN starting state is x=0, y=2, heading="N"
+    calls = []
+
+    # AND check_move is an injected callable that returns
+    # {"allowed": False, "reason": "boundary"} for position (0, 3)
+    # and {"allowed": True} for all others
+    def check_move(x, y):
+        calls.append((x, y))
+        if (x, y) == (0, 3):
+            return {"allowed": False, "reason": "boundary"}
+        return {"allowed": True}
+
+    # WHEN apply_commands applies ["M", "M"] with the injected check_move
+    result = apply_commands(
+        {"x": 0, "y": 2, "heading": "N"}, ["M", "M"], check_move=check_move
+    )
+
+    # THEN the return value is
+    # {"x": 0, "y": 2, "heading": "N", "status": "BLOCKED", "reason": "boundary"}
+    assert result == {
+        "x": 0,
+        "y": 2,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "boundary",
+    }
+    # AND the second M is never evaluated (check_move saw only (0, 3))
+    assert calls == [(0, 3)]
 
 
 def test_rover_be_002_2_s1_turn_left_cycles_n_w_s_e_n():
