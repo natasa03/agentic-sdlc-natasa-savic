@@ -44,7 +44,7 @@ def build_handler(table):
     return handler
 
 
-def build_invoke_rover(table):
+def build_invoke_rover(table, publish=None):
     """Return invoke_rover(rover_id, commands) -> dict, bound to *table*."""
 
     def invoke_rover(rover_id, commands):
@@ -57,6 +57,7 @@ def build_invoke_rover(table):
             save_rover,
             table=table,
             make_check_move=make_check_move,
+            publish=publish,
         )
 
     return invoke_rover

@@ -2,6 +2,7 @@
 
 import json
 
+from src.event_publisher import publish_event
 from src.rover_repository import RoverWriteError
 
 
@@ -16,7 +17,13 @@ def handle(event, save_rover):
 
 
 def execute(
-    payload, get_rover, apply_commands, save_rover, table, make_check_move=None
+    payload,
+    get_rover,
+    apply_commands,
+    save_rover,
+    table,
+    make_check_move=None,
+    publish=None,
 ):
     """Execute a command list against a rover's stored state.
 
@@ -29,6 +36,8 @@ def execute(
         make_check_move: optional callable(grid_id) -> check_move(x, y)
             -> decision dict. When given, each move is checked before it
             is applied.
+        publish: optional callable(event_dict). When given, a movement
+            event is published after the new state is saved.
 
     Returns:
         dict with x, y, heading, status="OK" (or "BLOCKED" with a
@@ -57,4 +66,10 @@ def execute(
         table,
     )
 
-    return {"status": "OK", **new_state}
+    response = {"status": "OK", **new_state}
+
+    if publish is not None:
+        internal_result = {"roverId": rover_id, **response}
+        publish_event(internal_result, publish)
+
+    return response

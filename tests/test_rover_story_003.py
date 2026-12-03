@@ -1,0 +1,77 @@
+"""End-to-end tests for ROVER-STORY-003: movement events are published."""
+
+import json
+
+from src.app import build_app
+from src.in_memory_table import InMemoryTable
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-003-S1
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_003_s1_success_publishes_rover_moved():
+    """ROVER-STORY-003-S1"""
+    # GIVEN a valid JWT is present in the Authorization header —
+    # JWT validation is performed by API Gateway and is not verifiable locally.
+
+    # AND grid-1 is 5x5 with no obstacles
+    # AND rover-1 exists at x=0, y=0, heading="N" on grid-1
+    table = InMemoryTable()
+    published = []
+    app = build_app(table, publish=published.append)
+
+    grid_response = app["put_grid"](
+        {
+            "pathParameters": {"gridId": "grid-1"},
+            "body": json.dumps({"width": 5, "height": 5, "obstacles": []}),
+        }
+    )
+    assert grid_response["statusCode"] == 200
+
+    rover_response = app["put_rover"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"gridId": "grid-1", "x": 0, "y": 0, "heading": "N"}),
+        }
+    )
+    assert rover_response["statusCode"] == 200
+
+    # AND all moves are allowed by the check built from the stored grid
+    # AND the invoke payload is {"roverId": "rover-1", "commands": ["M", "M"]}
+    # submitted as the command string "MM" via the commands endpoint
+    # AND publish is an injected recording callable
+
+    # WHEN the Rover Lambda executes the command sequence
+    response = app["post_commands"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"commands": "MM"}),
+        }
+    )
+
+    # THEN the returned payload is
+    # {"x": 0, "y": 2, "heading": "N", "status": "OK"}
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"]) == {
+        "x": 0,
+        "y": 2,
+        "heading": "N",
+        "status": "OK",
+    }
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has x=0, y=2, heading="N"
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 0
+    assert state["y"] == 2
+    assert state["heading"] == "N"
+
+    # AND publish is called once with the RoverMoved payload
+    assert len(published) == 1
+    assert published[0] == {
+        "event": "RoverMoved",
+        "roverId": "rover-1",
+        "x": 0,
+        "y": 2,
+        "heading": "N",
+    }
