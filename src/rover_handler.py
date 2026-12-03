@@ -51,9 +51,21 @@ def execute(
         return {"error": f"Rover {rover_id} not found"}
 
     state = {"x": item["x"], "y": item["y"], "heading": item["heading"]}
+    blocked_at = None
     if make_check_move is not None:
         check_move = make_check_move(item["gridId"])
-        new_state = apply_commands(state, commands, check_move=check_move)
+        if publish is not None:
+
+            def recording_check(x, y):
+                decision = check_move(x, y)
+                nonlocal blocked_at
+                if not decision["allowed"]:
+                    blocked_at = {"x": x, "y": y}
+                return decision
+
+            new_state = apply_commands(state, commands, check_move=recording_check)
+        else:
+            new_state = apply_commands(state, commands, check_move=check_move)
     else:
         new_state = apply_commands(state, commands)
 
@@ -70,6 +82,8 @@ def execute(
 
     if publish is not None:
         internal_result = {"roverId": rover_id, **response}
+        if response["status"] == "BLOCKED" and blocked_at is not None:
+            internal_result["blockedAt"] = blocked_at
         publish_event(internal_result, publish)
 
     return response

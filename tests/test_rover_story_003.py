@@ -75,3 +75,80 @@ def test_rover_story_003_s1_success_publishes_rover_moved():
         "y": 2,
         "heading": "N",
     }
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-003-S2
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_003_s2_obstacle_block_publishes_obstacle_detected():
+    """ROVER-STORY-003-S2"""
+    # GIVEN a valid JWT is present in the Authorization header —
+    # JWT validation is performed by API Gateway and is not verifiable locally.
+
+    # AND grid-1 has width=5, height=5 with obstacle at (0, 1)
+    # AND rover-1 exists at x=0, y=0, heading="N" on grid-1
+    table = InMemoryTable()
+    published = []
+    app = build_app(table, publish=published.append)
+
+    grid_response = app["put_grid"](
+        {
+            "pathParameters": {"gridId": "grid-1"},
+            "body": json.dumps(
+                {"width": 5, "height": 5, "obstacles": [{"x": 0, "y": 1}]}
+            ),
+        }
+    )
+    assert grid_response["statusCode"] == 200
+
+    rover_response = app["put_rover"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"gridId": "grid-1", "x": 0, "y": 0, "heading": "N"}),
+        }
+    )
+    assert rover_response["statusCode"] == 200
+
+    # AND the check built from the stored grid returns
+    # {"allowed": False, "reason": "obstacle"} for (0, 1)
+    # AND the invoke payload is {"roverId": "rover-1", "commands": ["M"]}
+    # submitted as the command string "M" via the commands endpoint
+    # AND publish is an injected recording callable
+
+    # WHEN the Rover Lambda executes the command sequence
+    response = app["post_commands"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"commands": "M"}),
+        }
+    )
+
+    # THEN the returned payload is
+    # {"x": 0, "y": 0, "heading": "N", "status": "BLOCKED", "reason": "obstacle"}
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"]) == {
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "obstacle",
+    }
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has x=0, y=0, heading="N"
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 0
+    assert state["y"] == 0
+    assert state["heading"] == "N"
+
+    # AND publish is called once with the ObstacleDetected payload
+    assert len(published) == 1
+    assert published[0] == {
+        "event": "ObstacleDetected",
+        "roverId": "rover-1",
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+        "blockedAt": {"x": 0, "y": 1},
+    }
