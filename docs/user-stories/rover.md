@@ -253,6 +253,7 @@ Parent: ROVER-STORY-001. Source: `src/`, `tests/`.
 9. **`get_rover` returns item or `None`** — Chapter 5 §5.3 assigns the read responsibility to the Rover Repository but does not define the method signature or the missing-item signal. Assumed: `get_rover(rover_id, table)` returns the stored attribute dict when found and `None` when the item is absent. No new exception class is introduced.
 10. **`status: "OK"` added by the Rover Handler** — The architecture defines the success response shape (Chapter 8 §8.2) but does not say which component appends `status`. Assumed: the Rover Handler adds `"status": "OK"` to the Movement Service result before returning.
 11. **Boundary and obstacle checks out of scope** — This story covers only the Movement Service's turn and move logic. Grid Lambda is not called in this story; boundary stops and obstacle stops are covered by GRID-STORY-002 and GRID-STORY-003.
+12. **`check_move` and `publish` are optional keyword arguments** — `apply_commands` accepts `check_move=None` and `execute` accepts `publish=None`. When `None`, no grid check is performed and no event is published. This keeps all existing calls without those arguments unchanged.
 
 ---
 
@@ -618,3 +619,266 @@ Parent: ROVER-STORY-002. Source: `src/`, `tests/`.
 | ROVER-INFRA-002.2-S1 | ROVER-INFRA-002.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
 | ROVER-INFRA-002.3-S1 | ROVER-INFRA-002.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
 | ROVER-INFRA-002.4-S1 | ROVER-INFRA-002.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |
+
+---
+
+## ROVER-STORY-003: RoverMoved event published after a successful command sequence
+
+**AS A** mission operator
+**I WANT** a `RoverMoved` event to be published after every fully successful command sequence, and an `ObstacleDetected` event when the rover is blocked by an obstacle
+**SO THAT** downstream consumers are notified of rover activity without the HTTP response being affected by a publish failure
+
+*Requirements: R-06. Architecture: Chapter 4 §4.3 step 6, Chapter 5 §5.3, Chapter 6 §6.1–6.2, ADR-005.*
+
+---
+
+### SCENARIO 1: Fully successful sequence — RoverMoved event published
+
+**Scenario ID:** ROVER-STORY-003-S1
+**Architecture:** Chapter 6 §6.1, ADR-005
+
+**GIVEN**
+* Rover `rover-1` exists at `x=0`, `y=0`, `heading="N"` on `grid-1`
+* Grid `grid-1` is `5×5` with no obstacles
+* All moves are allowed by the injected `check_move`
+* The invoke payload is `{ "roverId": "rover-1", "commands": ["M", "M"] }`
+* `publish` is an injected recording callable
+
+**WHEN**
+* The Rover Lambda executes the command sequence
+
+**THEN**
+* The returned payload is `{ "x": 0, "y": 2, "heading": "N", "status": "OK" }`
+* `publish` is called once with `{ "event": "RoverMoved", "roverId": "rover-1", "x": 0, "y": 2, "heading": "N" }`
+
+---
+
+### SCENARIO 2: Rover blocked by obstacle — ObstacleDetected event published
+
+**Scenario ID:** ROVER-STORY-003-S2
+**Architecture:** Chapter 6 §6.2, ADR-005
+
+**GIVEN**
+* Rover `rover-1` exists at `x=0`, `y=0`, `heading="N"` on `grid-1`
+* Grid `grid-1` has obstacle at `(0, 1)`
+* `check_move` returns `{ "allowed": False, "reason": "obstacle" }` for `(0, 1)`
+* The invoke payload is `{ "roverId": "rover-1", "commands": ["M"] }`
+* `publish` is an injected recording callable
+
+**WHEN**
+* The Rover Lambda executes the command sequence
+
+**THEN**
+* The returned payload is `{ "x": 0, "y": 0, "heading": "N", "status": "BLOCKED", "reason": "obstacle" }`
+* `publish` is called once with `{ "event": "ObstacleDetected", "roverId": "rover-1", "x": 0, "y": 0, "heading": "N", "blockedAt": { "x": 0, "y": 1 } }`
+
+---
+
+### SCENARIO 3: Publish failure swallowed — response unchanged
+
+**Scenario ID:** ROVER-STORY-003-S3
+**Architecture:** ADR-005, Chapter 4 §4.3 step 6
+
+**GIVEN**
+* Rover `rover-1` exists at `x=0`, `y=0`, `heading="N"` on `grid-1`
+* All moves are allowed by the injected `check_move`
+* The invoke payload is `{ "roverId": "rover-1", "commands": ["M"] }`
+* `publish` is an injected callable that raises an exception
+
+**WHEN**
+* The Rover Lambda executes the command sequence
+
+**THEN**
+* The exception from `publish` is not re-raised
+* The returned payload is `{ "x": 0, "y": 1, "heading": "N", "status": "OK" }`
+
+---
+
+### FE sub-stories
+
+FE sub-stories: not applicable — API-only service (Architecture: Chapter 3 §3.3, Chapter 5 §5.1). The architecture defines no user interface; the only external actor is the Mission Operator calling a REST API directly.
+
+---
+
+### BE sub-stories
+
+#### ROVER-BE-003.1: Event Publisher calls publish with the RoverMoved payload on a full success run
+Parent: ROVER-STORY-003. Architecture: Chapter 5 §5.3, Chapter 6 §6.1, ADR-005.
+
+##### SCENARIO 1: publish called with correct RoverMoved payload
+
+**Scenario ID:** ROVER-BE-003.1-S1
+**Architecture:** Chapter 5 §5.3, ADR-005
+
+**GIVEN**
+* `execute` returns a result with `status="OK"`, `x=0`, `y=2`, `heading="N"`, `roverId="rover-1"`
+* `publish` is a recording callable
+
+**WHEN**
+* The Event Publisher runs after a successful sequence
+
+**THEN**
+* `publish` is called with `{ "event": "RoverMoved", "roverId": "rover-1", "x": 0, "y": 2, "heading": "N" }`
+
+---
+
+#### ROVER-BE-003.2: Event Publisher calls publish with the ObstacleDetected payload on an obstacle block; no publish on a boundary block
+Parent: ROVER-STORY-003. Architecture: Chapter 5 §5.3, Chapter 6 §6.2, ADR-005.
+
+##### SCENARIO 1: Obstacle block triggers ObstacleDetected with nested blockedAt
+
+**Scenario ID:** ROVER-BE-003.2-S1
+**Architecture:** Chapter 6 §6.2, ADR-005
+
+**GIVEN**
+* The movement result has `status="BLOCKED"`, `reason="obstacle"`, `x=0`, `y=0`, `heading="N"`
+* The blocked position (attempted move target) is `x=0`, `y=1`
+* `publish` is a recording callable
+
+**WHEN**
+* The Event Publisher runs
+
+**THEN**
+* `publish` is called with `{ "event": "ObstacleDetected", "roverId": "rover-1", "x": 0, "y": 0, "heading": "N", "blockedAt": { "x": 0, "y": 1 } }`
+
+##### SCENARIO 2: Boundary block does not trigger any publish
+
+**Scenario ID:** ROVER-BE-003.2-S2
+**Architecture:** Chapter 6 §6.2, ADR-005
+
+**GIVEN**
+* The movement result has `status="BLOCKED"`, `reason="boundary"`
+* `publish` is a recording callable
+
+**WHEN**
+* The Event Publisher runs
+
+**THEN**
+* `publish` is never called
+
+---
+
+#### ROVER-BE-003.3: Event Publisher swallows a publish exception and does not affect the return value
+Parent: ROVER-STORY-003. Architecture: ADR-005, Chapter 4 §4.3 step 6.
+
+##### SCENARIO 1: publish exception caught and swallowed
+
+**Scenario ID:** ROVER-BE-003.3-S1
+**Architecture:** ADR-005
+
+**GIVEN**
+* The movement result has `status="OK"`, `x=0`, `y=1`, `heading="N"`
+* `publish` raises `RuntimeError("EventBridge unavailable")`
+
+**WHEN**
+* The Event Publisher runs
+
+**THEN**
+* No exception propagates from the Event Publisher
+* The movement result `{ "x": 0, "y": 1, "heading": "N", "status": "OK" }` is returned unchanged
+
+---
+
+### INFRA sub-stories
+
+#### ROVER-INFRA-003.1: Dockerfile builds successfully on python:3.12-slim
+Parent: ROVER-STORY-003. Source: `Dockerfile`.
+
+##### SCENARIO 1: Docker build exits with code 0
+
+**Scenario ID:** ROVER-INFRA-003.1-S1
+**Source:** `Dockerfile`
+
+**GIVEN**
+* The repository root contains a valid `Dockerfile` based on the `python:3.12-slim` image
+* The working directory is the repository root
+
+**WHEN**
+* `docker build -t kata-tests .` is executed
+
+**THEN**
+* The command exits with code `0`
+* No build step produces an error message
+
+---
+
+#### ROVER-INFRA-003.2: Test suite runs inside the container and exits with code 0
+Parent: ROVER-STORY-003. Source: `Dockerfile`, `scripts/hooks/docker-test.sh`.
+
+##### SCENARIO 1: pytest passes inside the container
+
+**Scenario ID:** ROVER-INFRA-003.2-S1
+**Source:** `Dockerfile`, `scripts/hooks/docker-test.sh`
+
+**GIVEN**
+* The image `kata-tests` has been built successfully (ROVER-INFRA-003.1-S1 passes)
+
+**WHEN**
+* `docker run --rm kata-tests` is executed
+
+**THEN**
+* pytest runs inside the container
+* The container exits with code `0`
+* The pytest output reports zero failures and zero errors
+
+---
+
+#### ROVER-INFRA-003.3: Dependencies from requirements.txt are installed with pip --no-cache-dir and pytest is importable
+Parent: ROVER-STORY-003. Source: `Dockerfile`, `requirements.txt`.
+
+##### SCENARIO 1: pytest is importable after the build
+
+**Scenario ID:** ROVER-INFRA-003.3-S1
+**Source:** `Dockerfile`, `requirements.txt`
+
+**GIVEN**
+* `requirements.txt` lists all runtime and test dependencies including `pytest`
+* The `Dockerfile` installs them with `pip install --no-cache-dir -r requirements.txt`
+
+**WHEN**
+* `docker run --rm kata-tests python -c "import pytest"` is executed
+
+**THEN**
+* The command exits with code `0`
+* No `ModuleNotFoundError` is produced
+
+---
+
+#### ROVER-INFRA-003.4: Project structure supports pytest discovery without extra arguments
+Parent: ROVER-STORY-003. Source: `src/`, `tests/`.
+
+##### SCENARIO 1: pytest discovers tests without extra configuration flags
+
+**Scenario ID:** ROVER-INFRA-003.4-S1
+**Source:** `src/`, `tests/`
+
+**GIVEN**
+* Implementation modules live under `src/`
+* Test files matching `test_*.py` live under `tests/`
+* No `-p`, `--rootdir`, or other discovery flags are passed
+
+**WHEN**
+* `docker run --rm kata-tests` runs pytest with no extra arguments
+
+**THEN**
+* pytest collects at least one test item
+* No "no tests ran" or "collection error" appears in the output
+* The process exits with code `0`
+
+---
+
+### Traceability
+
+| Scenario ID | Parent story | Architecture reference | THEN assertion (short) |
+|-------------|--------------|------------------------|------------------------|
+| ROVER-STORY-003-S1 | ROVER-STORY-003 | Ch 6 §6.1, ADR-005 | Payload `{status:"OK"}`; publish called with RoverMoved payload |
+| ROVER-STORY-003-S2 | ROVER-STORY-003 | Ch 6 §6.2, ADR-005 | Payload `{status:"BLOCKED",reason:"obstacle"}`; publish called with ObstacleDetected + blockedAt |
+| ROVER-STORY-003-S3 | ROVER-STORY-003 | ADR-005, Ch 4 §4.3 | publish raises; exception swallowed; response `{status:"OK"}` unchanged |
+| ROVER-BE-003.1-S1 | ROVER-BE-003.1 | Ch 5 §5.3, ADR-005 | publish called with `{event:"RoverMoved",roverId,x,y,heading}` |
+| ROVER-BE-003.2-S1 | ROVER-BE-003.2 | Ch 6 §6.2, ADR-005 | publish called with `{event:"ObstacleDetected",…,blockedAt:{x,y}}` |
+| ROVER-BE-003.2-S2 | ROVER-BE-003.2 | Ch 6 §6.2, ADR-005 | publish never called on boundary block |
+| ROVER-BE-003.3-S1 | ROVER-BE-003.3 | ADR-005 | publish exception swallowed; result unchanged |
+| ROVER-INFRA-003.1-S1 | ROVER-INFRA-003.1 | `Dockerfile` | `docker build -t kata-tests .` exits code 0 |
+| ROVER-INFRA-003.2-S1 | ROVER-INFRA-003.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
+| ROVER-INFRA-003.3-S1 | ROVER-INFRA-003.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
+| ROVER-INFRA-003.4-S1 | ROVER-INFRA-003.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |
