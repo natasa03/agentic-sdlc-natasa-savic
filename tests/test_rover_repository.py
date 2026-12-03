@@ -1,6 +1,10 @@
-"""Tests for the Rover Repository (ROVER-BE-001.2)."""
+"""Tests for the Rover Repository (ROVER-BE-001.2, ROVER-BE-001.3)."""
 
-from src.rover_repository import save_rover
+import logging
+
+import pytest
+
+from src.rover_repository import RoverWriteError, save_rover
 
 # ---------------------------------------------------------------------------
 # Fake table used by ROVER-BE-001.2 tests
@@ -45,3 +49,35 @@ def test_rover_be_001_2_s1_state_item_written_with_correct_key_and_attributes():
             "heading": "N",
         }
     ]
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-001.3-S1 (repository side)
+# ---------------------------------------------------------------------------
+
+
+class FailingTable:
+    """Always raises on put_item to simulate an infrastructure error."""
+
+    def put_item(self, item):
+        raise RuntimeError("storage unavailable")
+
+
+def test_rover_be_001_3_s1_put_item_failure_logged_at_error(caplog):
+    """ROVER-BE-001.3-S1 (repository side)"""
+    # GIVEN the Rover Repository attempts to write the rover STATE item
+    # and the PutItem call raises an infrastructure exception
+    table = FailingTable()
+
+    # WHEN save_rover is called
+    with (
+        caplog.at_level(logging.ERROR, logger="src.rover_repository"),
+        pytest.raises(RoverWriteError),
+    ):
+        save_rover("rover-1", "grid-1", 0, 0, "N", table)
+
+    # THEN the exception is caught and logged at ERROR level
+    assert any(
+        r.levelno == logging.ERROR and r.name == "src.rover_repository"
+        for r in caplog.records
+    )
