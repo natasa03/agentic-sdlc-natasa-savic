@@ -3,6 +3,39 @@
 from src.movement_service import apply_commands
 
 
+def test_rover_be_002_3_s1_move_forward_correct_delta_per_heading():
+    """ROVER-BE-002.3-S1: M increments the correct axis for each heading."""
+    # GIVEN the move delta table: N→y+1, E→x+1, S→y-1, W→x-1
+    # and starting state is x=2, y=2
+
+    # WHEN the Movement Service applies a single ["M"] for each heading in turn
+
+    # THEN from heading="N": x=2, y=3
+    assert apply_commands({"x": 2, "y": 2, "heading": "N"}, ["M"]) == {
+        "x": 2,
+        "y": 3,
+        "heading": "N",
+    }
+    # THEN from heading="E": x=3, y=2
+    assert apply_commands({"x": 2, "y": 2, "heading": "E"}, ["M"]) == {
+        "x": 3,
+        "y": 2,
+        "heading": "E",
+    }
+    # THEN from heading="S": x=2, y=1
+    assert apply_commands({"x": 2, "y": 2, "heading": "S"}, ["M"]) == {
+        "x": 2,
+        "y": 1,
+        "heading": "S",
+    }
+    # THEN from heading="W": x=1, y=2
+    assert apply_commands({"x": 2, "y": 2, "heading": "W"}, ["M"]) == {
+        "x": 1,
+        "y": 2,
+        "heading": "W",
+    }
+
+
 def test_rover_be_002_2_s2_turn_right_cycles_n_e_s_w_n():
     """ROVER-BE-002.2-S2: Four R commands cycle heading N→E→S→W→N."""
     # GIVEN the rotation table for R is N→E, E→S, S→W, W→N

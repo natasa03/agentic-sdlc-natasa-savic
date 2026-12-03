@@ -2,6 +2,7 @@
 
 _TURN_LEFT = {"N": "W", "W": "S", "S": "E", "E": "N"}
 _TURN_RIGHT = {"N": "E", "E": "S", "S": "W", "W": "N"}
+_MOVE_DELTA = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0)}
 
 
 def apply_commands(state, commands):
@@ -23,5 +24,9 @@ def apply_commands(state, commands):
             heading = _TURN_LEFT[heading]
         elif cmd == "R":
             heading = _TURN_RIGHT[heading]
+        elif cmd == "M":
+            dx, dy = _MOVE_DELTA[heading]
+            x += dx
+            y += dy
 
     return {"x": x, "y": y, "heading": heading}
