@@ -6,6 +6,7 @@ from src.boundary_service import check_boundary
 from src.grid_handler import check_move
 from src.grid_repository import get_grid
 from src.movement_service import apply_commands
+from src.obstacle_service import check_obstacle
 from src.rover_handler import execute, handle
 from src.rover_repository import get_rover, save_rover
 
@@ -21,7 +22,12 @@ def _build_make_check_move(table):
                 # boundary to check, so every move is allowed.
                 return {"allowed": True}
             payload = {"gridId": grid_id, "x": x, "y": y}
-            return check_move(payload, partial(get_grid, table=table), check_boundary)
+            return check_move(
+                payload,
+                partial(get_grid, table=table),
+                check_boundary,
+                check_obstacle=partial(check_obstacle, table=table),
+            )
 
         return check
 
