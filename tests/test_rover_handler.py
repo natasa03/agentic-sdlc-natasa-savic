@@ -111,3 +111,38 @@ def test_rover_be_002_1_s1_well_formed_payload_routed_and_status_ok_added():
 
     # AND the returned dict is {"x": 0, "y": 2, "heading": "N", "status": "OK"}
     assert result == {"x": 0, "y": 2, "heading": "N", "status": "OK"}
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-002.1-S2
+# ---------------------------------------------------------------------------
+
+
+def test_rover_be_002_1_s2_rover_not_found_returns_error_no_save():
+    """ROVER-BE-002.1-S2"""
+    # GIVEN the invoke payload is {"roverId": "rover-99", "commands": ["M"]}
+    # and get_rover("rover-99", table) returns None
+
+    put_calls = []
+
+    def fake_get_rover(rover_id, table):
+        return None
+
+    def fake_apply_commands(state, commands):  # pragma: no cover
+        raise AssertionError("apply_commands should not be called")
+
+    def fake_save_rover(rover_id, grid_id, x, y, heading, table):
+        put_calls.append((rover_id,))
+
+    payload = {"roverId": "rover-99", "commands": ["M"]}
+
+    # WHEN the Rover Handler processes the payload
+    result = execute(
+        payload, fake_get_rover, fake_apply_commands, fake_save_rover, table=None
+    )
+
+    # THEN the returned dict is {"error": "Rover rover-99 not found"}
+    assert result == {"error": "Rover rover-99 not found"}
+
+    # AND no put_item call is made
+    assert put_calls == []
