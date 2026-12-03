@@ -90,3 +90,28 @@ def test_rover_story_002_s3_move_north_increments_y():
     assert state["x"] == 0
     assert state["y"] == 1
     assert state["heading"] == "N"
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-002-S4
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_002_s4_multi_command_mmrm_reaches_1_2_e():
+    """ROVER-STORY-002-S4"""
+    # GIVEN rover-1 exists at x=0, y=0, heading="N" on grid-1
+    table = InMemoryTable()
+    _seed_rover(table, "rover-1", "grid-1", 0, 0, "N")
+    invoke_rover = build_invoke_rover(table)
+
+    # WHEN the invoke payload is {"roverId": "rover-1", "commands": ["M","M","R","M"]}
+    result = invoke_rover("rover-1", ["M", "M", "R", "M"])
+
+    # THEN the returned payload is {"x": 1, "y": 2, "heading": "E", "status": "OK"}
+    assert result == {"x": 1, "y": 2, "heading": "E", "status": "OK"}
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has x=1, y=2, heading="E"
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 1
+    assert state["y"] == 2
+    assert state["heading"] == "E"
