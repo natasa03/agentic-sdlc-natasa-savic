@@ -136,3 +136,28 @@ def test_rover_story_002_s5_rover_not_found_returns_error_no_write():
 
     # AND no item with PK=ROVER#rover-99 exists in the table after the call
     assert table.get_item("ROVER#rover-99", "STATE") is None
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-002-S6
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_002_s6_lmlm_from_2_2_n_reaches_1_1_s():
+    """ROVER-STORY-002-S6"""
+    # GIVEN rover-1 exists at x=2, y=2, heading="N" on grid-1
+    table = InMemoryTable()
+    _seed_rover(table, "rover-1", "grid-1", 2, 2, "N")
+    invoke_rover = build_invoke_rover(table)
+
+    # WHEN the invoke payload is {"roverId": "rover-1", "commands": ["L","M","L","M"]}
+    result = invoke_rover("rover-1", ["L", "M", "L", "M"])
+
+    # THEN the returned payload is {"x": 1, "y": 1, "heading": "S", "status": "OK"}
+    assert result == {"x": 1, "y": 1, "heading": "S", "status": "OK"}
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has x=1, y=1, heading="S"
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 1
+    assert state["y"] == 1
+    assert state["heading"] == "S"
