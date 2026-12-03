@@ -24,3 +24,8 @@ def save_rover(rover_id, grid_id, x, y, heading, table):
     except Exception as exc:
         logger.error("Failed to write rover %s", rover_id, exc_info=True)
         raise RoverWriteError("Failed to write rover") from exc
+
+
+def get_rover(rover_id, table):
+    """Return the STATE item for rover_id, or None if absent."""
+    return table.get_item(f"ROVER#{rover_id}", "STATE")

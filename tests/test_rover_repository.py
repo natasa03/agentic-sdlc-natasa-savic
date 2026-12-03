@@ -1,10 +1,10 @@
-"""Tests for the Rover Repository (ROVER-BE-001.2, ROVER-BE-001.3)."""
+"""Tests for the Rover Repository (ROVER-BE-001.2, ROVER-BE-001.3, ROVER-BE-002.4)."""
 
 import logging
 
 import pytest
 
-from src.rover_repository import RoverWriteError, save_rover
+from src.rover_repository import RoverWriteError, get_rover, save_rover
 
 # ---------------------------------------------------------------------------
 # Fake table used by ROVER-BE-001.2 tests
@@ -81,3 +81,53 @@ def test_rover_be_001_3_s1_put_item_failure_logged_at_error(caplog):
         r.levelno == logging.ERROR and r.name == "src.rover_repository"
         for r in caplog.records
     )
+
+
+# ---------------------------------------------------------------------------
+# Fake table used by ROVER-BE-002.4 tests
+# ---------------------------------------------------------------------------
+
+
+class FakeReadTable:
+    """Supports get_item(pk, sk) backed by a dict seeded at construction."""
+
+    def __init__(self, items=None):
+        self._store = {(item["PK"], item["SK"]): item for item in (items or [])}
+
+    def put_item(self, item):
+        self._store[(item["PK"], item["SK"])] = item
+
+    def get_item(self, pk, sk):
+        return self._store.get((pk, sk))
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-002.4-S1
+# ---------------------------------------------------------------------------
+
+
+def test_rover_be_002_4_s1_existing_rover_state_item_returned_as_attribute_dict():
+    """ROVER-BE-002.4-S1"""
+    # GIVEN the table contains PK=ROVER#rover-1, SK=STATE with known attributes
+    item = {
+        "PK": "ROVER#rover-1",
+        "SK": "STATE",
+        "gridId": "grid-1",
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+    }
+    table = FakeReadTable(items=[item])
+
+    # WHEN get_rover("rover-1", table) is called
+    result = get_rover("rover-1", table)
+
+    # THEN the return value is the full attribute dict
+    assert result == {
+        "PK": "ROVER#rover-1",
+        "SK": "STATE",
+        "gridId": "grid-1",
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+    }
