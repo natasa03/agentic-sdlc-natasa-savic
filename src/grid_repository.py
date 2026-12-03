@@ -9,6 +9,11 @@ class GridWriteError(Exception):
     """Raised when a DynamoDB write fails during grid persistence."""
 
 
+def get_grid(grid_id, table):
+    """Return the CONFIG item for *grid_id*, or None when absent."""
+    return table.get_item(f"GRID#{grid_id}", "CONFIG")
+
+
 def save_grid(grid_id, width, height, obstacles, table):
     try:
         table.put_item(

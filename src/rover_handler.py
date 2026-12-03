@@ -15,7 +15,9 @@ def handle(event, save_rover):
     return {"statusCode": 200, "body": json.dumps({})}
 
 
-def execute(payload, get_rover, apply_commands, save_rover, table):
+def execute(
+    payload, get_rover, apply_commands, save_rover, table, make_check_move=None
+):
     """Execute a command list against a rover's stored state.
 
     Args:
@@ -24,9 +26,13 @@ def execute(payload, get_rover, apply_commands, save_rover, table):
         apply_commands: callable(state, commands) -> new state dict.
         save_rover: callable(rover_id, grid_id, x, y, heading, table).
         table: the backing store passed through to get_rover and save_rover.
+        make_check_move: optional callable(grid_id) -> check_move(x, y)
+            -> decision dict. When given, each move is checked before it
+            is applied.
 
     Returns:
-        dict with x, y, heading, status="OK", or {"error": "..."}.
+        dict with x, y, heading, status="OK" (or "BLOCKED" with a
+        reason when a move is blocked), or {"error": "..."}.
     """
     rover_id = payload["roverId"]
     commands = payload["commands"]
@@ -36,7 +42,11 @@ def execute(payload, get_rover, apply_commands, save_rover, table):
         return {"error": f"Rover {rover_id} not found"}
 
     state = {"x": item["x"], "y": item["y"], "heading": item["heading"]}
-    new_state = apply_commands(state, commands)
+    if make_check_move is not None:
+        check_move = make_check_move(item["gridId"])
+        new_state = apply_commands(state, commands, check_move=check_move)
+    else:
+        new_state = apply_commands(state, commands)
 
     save_rover(
         rover_id,
@@ -47,4 +57,4 @@ def execute(payload, get_rover, apply_commands, save_rover, table):
         table,
     )
 
-    return {**new_state, "status": "OK"}
+    return {"status": "OK", **new_state}
