@@ -63,3 +63,37 @@ def test_auth_be_001_2_s1_verifier_false_returns_401_without_calling_downstream(
 
     # AND the downstream handler is never called
     assert downstream_calls == []
+
+
+def test_auth_be_001_3_s1_verifier_true_calls_downstream_and_returns_result():
+    """AUTH-BE-001.3-S1"""
+    # GIVEN the event has Authorization: Bearer good-token in event["headers"]
+    # AND verify_token("good-token") returns True
+    # AND the downstream handler returns {"statusCode": 200, "body": "{}"}
+    verifier_calls = []
+
+    def verify_token(token):
+        verifier_calls.append(token)
+        return True
+
+    downstream_calls = []
+
+    def downstream(event):
+        downstream_calls.append(event)
+        return {"statusCode": 200, "body": "{}"}
+
+    wrapper = build_auth_wrapper(downstream, verify_token)
+
+    event = {"headers": {"Authorization": "Bearer good-token"}}
+
+    # WHEN the auth wrapper processes the event
+    response = wrapper(event)
+
+    # THEN the returned dict is {"statusCode": 200, "body": "{}"}
+    assert response == {"statusCode": 200, "body": "{}"}
+
+    # AND verify_token is called exactly once with "good-token"
+    assert verifier_calls == ["good-token"]
+
+    # AND the downstream handler is called exactly once with the original event
+    assert downstream_calls == [event]
