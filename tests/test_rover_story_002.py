@@ -65,3 +65,28 @@ def test_rover_story_002_s2_turn_right_heading_changes_state_updated():
     assert state["x"] == 2
     assert state["y"] == 3
     assert state["heading"] == "E"
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-002-S3
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_002_s3_move_north_increments_y():
+    """ROVER-STORY-002-S3"""
+    # GIVEN rover-1 exists at x=0, y=0, heading="N" on grid-1
+    table = InMemoryTable()
+    _seed_rover(table, "rover-1", "grid-1", 0, 0, "N")
+    invoke_rover = build_invoke_rover(table)
+
+    # WHEN the invoke payload is {"roverId": "rover-1", "commands": ["M"]}
+    result = invoke_rover("rover-1", ["M"])
+
+    # THEN the returned payload is {"x": 0, "y": 1, "heading": "N", "status": "OK"}
+    assert result == {"x": 0, "y": 1, "heading": "N", "status": "OK"}
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has y=1
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 0
+    assert state["y"] == 1
+    assert state["heading"] == "N"
