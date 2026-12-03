@@ -2,8 +2,13 @@
 
 import json
 
+from src.grid_repository import GridWriteError
+
 
 def handle(event, save_grid):
     grid_id = event["pathParameters"]["gridId"]
     body = json.loads(event["body"])
-    save_grid(grid_id, body["width"], body["height"], body["obstacles"])
+    try:
+        save_grid(grid_id, body["width"], body["height"], body["obstacles"])
+    except GridWriteError:
+        return {"statusCode": 500, "body": json.dumps({"error": "Internal error"})}
