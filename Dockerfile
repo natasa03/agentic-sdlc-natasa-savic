@@ -10,4 +10,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/ src/
 COPY tests/ tests/
 
-CMD ["pytest", "-v"]
+CMD ["sh", "-c", "pytest -v && python -m src.demo"]
