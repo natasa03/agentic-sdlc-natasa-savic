@@ -1,1 +1,6 @@
-pytest>=8.0,<9
+pytest==8.4.2
+# Transitive dependencies, pinned so every build is reproducible
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
