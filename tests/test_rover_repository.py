@@ -131,3 +131,20 @@ def test_rover_be_002_4_s1_existing_rover_state_item_returned_as_attribute_dict(
         "y": 0,
         "heading": "N",
     }
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-002.4-S2
+# ---------------------------------------------------------------------------
+
+
+def test_rover_be_002_4_s2_missing_rover_returns_none():
+    """ROVER-BE-002.4-S2"""
+    # GIVEN no item with PK=ROVER#rover-99, SK=STATE exists in the table
+    table = FakeReadTable(items=[])
+
+    # WHEN get_rover("rover-99", table) is called
+    result = get_rover("rover-99", table)
+
+    # THEN the return value is None and no exception is raised
+    assert result is None
