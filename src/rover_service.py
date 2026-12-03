@@ -2,8 +2,9 @@
 
 from functools import partial
 
-from src.rover_handler import handle
-from src.rover_repository import save_rover
+from src.movement_service import apply_commands
+from src.rover_handler import execute, handle
+from src.rover_repository import get_rover, save_rover
 
 
 def build_handler(table):
@@ -14,3 +15,13 @@ def build_handler(table):
         return handle(event, bound_save_rover)
 
     return handler
+
+
+def build_invoke_rover(table):
+    """Return invoke_rover(rover_id, commands) -> dict, bound to *table*."""
+
+    def invoke_rover(rover_id, commands):
+        payload = {"roverId": rover_id, "commands": commands}
+        return execute(payload, get_rover, apply_commands, save_rover, table=table)
+
+    return invoke_rover

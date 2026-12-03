@@ -1,0 +1,42 @@
+"""End-to-end tests for ROVER-STORY-002: execute commands on a rover."""
+
+from src.in_memory_table import InMemoryTable
+from src.rover_service import build_invoke_rover
+
+
+def _seed_rover(table, rover_id, grid_id, x, y, heading):
+    table.put_item(
+        {
+            "PK": f"ROVER#{rover_id}",
+            "SK": "STATE",
+            "gridId": grid_id,
+            "x": x,
+            "y": y,
+            "heading": heading,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-002-S1
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_002_s1_turn_left_heading_changes_state_updated():
+    """ROVER-STORY-002-S1"""
+    # GIVEN rover-1 exists at x=2, y=3, heading="N" on grid-1
+    table = InMemoryTable()
+    _seed_rover(table, "rover-1", "grid-1", 2, 3, "N")
+    invoke_rover = build_invoke_rover(table)
+
+    # WHEN the invoke payload is {"roverId": "rover-1", "commands": ["L"]}
+    result = invoke_rover("rover-1", ["L"])
+
+    # THEN the returned payload is {"x": 2, "y": 3, "heading": "W", "status": "OK"}
+    assert result == {"x": 2, "y": 3, "heading": "W", "status": "OK"}
+
+    # AND the table item PK=ROVER#rover-1, SK=STATE has heading="W"
+    state = table.get_item("ROVER#rover-1", "STATE")
+    assert state["x"] == 2
+    assert state["y"] == 3
+    assert state["heading"] == "W"

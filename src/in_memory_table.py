@@ -12,3 +12,6 @@ class InMemoryTable:
 
     def put_item(self, item):
         self.items[(item["PK"], item["SK"])] = item
+
+    def get_item(self, pk, sk):
+        return self.items.get((pk, sk))
