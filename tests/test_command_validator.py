@@ -30,3 +30,18 @@ def test_command_be_002_1_s1_first_invalid_character_raises_with_position():
         validate_commands(command_string)
 
     assert str(excinfo.value) == "Invalid command 'X' at position 2"
+
+
+def test_command_be_002_3_s1_only_first_invalid_position_reported():
+    # GIVEN the command string is "MXRY" (two invalid characters:
+    # X at position 2, Y at position 4)
+    command_string = "MXRY"
+
+    # WHEN validate_commands processes the string
+    # THEN a ValidationError is raised for the first invalid character
+    with pytest.raises(ValidationError) as excinfo:
+        validate_commands(command_string)
+
+    assert str(excinfo.value) == "Invalid command 'X' at position 2"
+    # AND the error does not mention Y
+    assert "Y" not in str(excinfo.value)
