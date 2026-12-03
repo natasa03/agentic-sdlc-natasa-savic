@@ -25,13 +25,15 @@ def publish_event(result, publish):
         )
         return result
 
-    publish(
-        {
-            "event": "RoverMoved",
-            "roverId": result["roverId"],
-            "x": result["x"],
-            "y": result["y"],
-            "heading": result["heading"],
-        }
-    )
+    if result["status"] == "OK":
+        publish(
+            {
+                "event": "RoverMoved",
+                "roverId": result["roverId"],
+                "x": result["x"],
+                "y": result["y"],
+                "heading": result["heading"],
+            }
+        )
+
     return result

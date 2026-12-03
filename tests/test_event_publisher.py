@@ -70,3 +70,30 @@ def test_rover_be_003_2_s1_obstacle_block_publishes_obstacle_detected():
         "heading": "N",
         "blockedAt": {"x": 0, "y": 1},
     }
+
+
+# ---------------------------------------------------------------------------
+# ROVER-BE-003.2-S2
+# ---------------------------------------------------------------------------
+
+
+def test_rover_be_003_2_s2_boundary_block_publishes_nothing():
+    """ROVER-BE-003.2-S2: a boundary block does not trigger any publish."""
+    # GIVEN the movement result has status="BLOCKED", reason="boundary"
+    # and publish is a recording callable
+    result = {
+        "roverId": "rover-1",
+        "x": 0,
+        "y": 2,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "boundary",
+    }
+    published = []
+    publish = published.append
+
+    # WHEN the Event Publisher runs
+    publish_event(result, publish)
+
+    # THEN publish is never called
+    assert published == []
