@@ -11,7 +11,7 @@
 | 5 | GRID-STORY-003 | Rover stops before an obstacle and reports the last safe position | Grid | Supporting | Planned |
 | 6 | COMMAND-STORY-002 | Invalid command string rejected with a clear error message | Command | Supporting | Planned |
 | 7 | AUTH-STORY-001 | Every API request requires a valid JWT | Auth | Supporting | Planned |
-| 8 | ROVER-STORY-002 | Execute a command string on a rover's stored state and persist the new state | Rover | Supporting | Written |
+| 8 | ROVER-STORY-002 | Execute a command string on a rover's stored state and persist the new state | Rover | Supporting | Done |
 | 9 | ROVER-STORY-003 | RoverMoved event published after a successful command sequence | Rover | Supporting | Planned |
 
 ## Pareto Justification
@@ -35,3 +35,5 @@
 
 Pareto Progress: 3/3 core stories (100% of the 20% core stories)
 Core functionality coverage: ~80% of the 80% target
+
+Implementation: 4 of 9 stories are implemented and tested (COMMAND-STORY-001, GRID-STORY-001, ROVER-STORY-001, ROVER-STORY-002). The other five are planned.
