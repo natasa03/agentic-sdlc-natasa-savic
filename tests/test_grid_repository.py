@@ -36,3 +36,25 @@ def test_grid_be_001_2_s1_config_item_written_with_correct_key_and_attributes():
     assert table.items == [
         {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5}
     ]
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-001.3-S1
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_001_3_s1_obstacle_item_written_with_correct_key():
+    """GRID-BE-001.3-S1"""
+    # GIVEN gridId="grid-1" and obstacle {"x": 2, "y": 3}
+    table = FakeTable()
+
+    # WHEN the Grid Repository writes the obstacle
+    save_grid("grid-1", 5, 5, [{"x": 2, "y": 3}], table)
+
+    # THEN a PutItem is issued with PK="GRID#grid-1", SK="OBSTACLE#2#3",
+    # x=2, y=3 — AND no error is raised (test reaches this line without
+    # exception)
+    assert table.items == [
+        {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5},
+        {"PK": "GRID#grid-1", "SK": "OBSTACLE#2#3", "x": 2, "y": 3},
+    ]
