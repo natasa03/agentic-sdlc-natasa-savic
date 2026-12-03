@@ -1,8 +1,9 @@
-"""Tests for the Grid Handler (GRID-BE-001.1, GRID-BE-001.4)."""
+"""Tests for the Grid Handler (GRID-BE-001.1, GRID-BE-001.4, GRID-BE-002.2)."""
 
 import json
 
-from src.grid_handler import handle
+from src.boundary_service import check_boundary
+from src.grid_handler import check_move, handle
 from src.grid_repository import GridWriteError
 
 
@@ -54,3 +55,27 @@ def test_grid_be_001_4_s1_handler_returns_500_without_stack_trace():
     assert json.loads(result["body"]) == {"error": "Internal error"}
     # AND no stack trace appears in the response body
     assert "Traceback" not in result["body"]
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-002.2-S1
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_002_2_s1_move_check_in_bounds_position_returns_allowed():
+    """GRID-BE-002.2-S1"""
+
+    # GIVEN the table contains PK=GRID#grid-1, SK=CONFIG with width=5, height=5
+    def fake_get_grid(grid_id):
+        if grid_id == "grid-1":
+            return {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5}
+        return None
+
+    # AND the invoke payload is {"gridId": "grid-1", "x": 2, "y": 3}
+    payload = {"gridId": "grid-1", "x": 2, "y": 3}
+
+    # WHEN the Grid Handler processes the payload
+    result = check_move(payload, fake_get_grid, check_boundary)
+
+    # THEN the return value is {"allowed": True}
+    assert result == {"allowed": True}
