@@ -12,3 +12,4 @@ def handle(event, save_rover):
         save_rover(rover_id, body["gridId"], body["x"], body["y"], body["heading"])
     except RoverWriteError:
         return {"statusCode": 500, "body": json.dumps({"error": "Internal error"})}
+    return {"statusCode": 200, "body": json.dumps({})}
