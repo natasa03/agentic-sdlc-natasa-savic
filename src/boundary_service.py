@@ -16,4 +16,6 @@ def check_boundary(x: int, y: int, width: int, height: int) -> dict:
         ``{"allowed": True}`` when the position is in bounds.
         ``{"allowed": False, "reason": "boundary"}`` when it is not.
     """
-    return {"allowed": True}
+    if 0 <= x < width and 0 <= y < height:
+        return {"allowed": True}
+    return {"allowed": False, "reason": "boundary"}
