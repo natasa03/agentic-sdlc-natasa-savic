@@ -115,3 +115,24 @@ def test_rover_story_002_s4_multi_command_mmrm_reaches_1_2_e():
     assert state["x"] == 1
     assert state["y"] == 2
     assert state["heading"] == "E"
+
+
+# ---------------------------------------------------------------------------
+# ROVER-STORY-002-S5
+# ---------------------------------------------------------------------------
+
+
+def test_rover_story_002_s5_rover_not_found_returns_error_no_write():
+    """ROVER-STORY-002-S5"""
+    # GIVEN no item with PK=ROVER#rover-99, SK=STATE exists in the table
+    table = InMemoryTable()
+    invoke_rover = build_invoke_rover(table)
+
+    # WHEN the invoke payload is {"roverId": "rover-99", "commands": ["M"]}
+    result = invoke_rover("rover-99", ["M"])
+
+    # THEN the returned payload is {"error": "Rover rover-99 not found"}
+    assert result == {"error": "Rover rover-99 not found"}
+
+    # AND no item with PK=ROVER#rover-99 exists in the table after the call
+    assert table.get_item("ROVER#rover-99", "STATE") is None
