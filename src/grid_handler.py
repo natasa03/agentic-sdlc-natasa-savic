@@ -26,4 +26,5 @@ def check_move(payload, get_grid, check_boundary):
     Returns:
         Decision dict from the boundary (and later obstacle) check.
     """
-    return {"allowed": True}
+    grid = get_grid(payload["gridId"])
+    return check_boundary(payload["x"], payload["y"], grid["width"], grid["height"])

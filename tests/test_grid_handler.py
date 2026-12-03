@@ -79,3 +79,28 @@ def test_grid_be_002_2_s1_move_check_in_bounds_position_returns_allowed():
 
     # THEN the return value is {"allowed": True}
     assert result == {"allowed": True}
+
+
+# ---------------------------------------------------------------------------
+# GRID-BE-002.2-S2
+# ---------------------------------------------------------------------------
+
+
+def test_grid_be_002_2_s2_move_check_out_of_bounds_position_returns_blocked():
+    """GRID-BE-002.2-S2"""
+
+    # GIVEN the table contains PK=GRID#grid-1, SK=CONFIG with width=5,
+    # height=5 and no obstacle items
+    def fake_get_grid(grid_id):
+        if grid_id == "grid-1":
+            return {"PK": "GRID#grid-1", "SK": "CONFIG", "width": 5, "height": 5}
+        return None
+
+    # AND the invoke payload is {"gridId": "grid-1", "x": 2, "y": 5}
+    payload = {"gridId": "grid-1", "x": 2, "y": 5}
+
+    # WHEN the Grid Handler processes the payload
+    result = check_move(payload, fake_get_grid, check_boundary)
+
+    # THEN the return value is {"allowed": False, "reason": "boundary"}
+    assert result == {"allowed": False, "reason": "boundary"}
