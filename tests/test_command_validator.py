@@ -45,3 +45,17 @@ def test_command_be_002_3_s1_only_first_invalid_position_reported():
     assert str(excinfo.value) == "Invalid command 'X' at position 2"
     # AND the error does not mention Y
     assert "Y" not in str(excinfo.value)
+
+
+def test_command_be_002_1_s2_valid_string_passes_validation():
+    # GIVEN the command string is "LRMMLR"
+    command_string = "LRMMLR"
+
+    # WHEN validate_commands processes the string
+    try:
+        result = validate_commands(command_string)
+    except ValidationError:
+        pytest.fail("ValidationError was raised for a valid command string")
+
+    # THEN no ValidationError is raised and the return value is None
+    assert result is None
