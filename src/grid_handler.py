@@ -12,3 +12,4 @@ def handle(event, save_grid):
         save_grid(grid_id, body["width"], body["height"], body["obstacles"])
     except GridWriteError:
         return {"statusCode": 500, "body": json.dumps({"error": "Internal error"})}
+    return {"statusCode": 200, "body": json.dumps({})}
