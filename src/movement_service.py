@@ -1,6 +1,7 @@
 """Movement Service — pure function for applying rover commands."""
 
 _TURN_LEFT = {"N": "W", "W": "S", "S": "E", "E": "N"}
+_TURN_RIGHT = {"N": "E", "E": "S", "S": "W", "W": "N"}
 
 
 def apply_commands(state, commands):
@@ -20,5 +21,7 @@ def apply_commands(state, commands):
     for cmd in commands:
         if cmd == "L":
             heading = _TURN_LEFT[heading]
+        elif cmd == "R":
+            heading = _TURN_RIGHT[heading]
 
     return {"x": x, "y": y, "heading": heading}
