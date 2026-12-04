@@ -61,8 +61,8 @@ nothing besides Docker has to be installed or configured.
 | `PUT /rovers/{roverId}` | `{"gridId": "grid-1", "x": 0, "y": 0, "heading": "N"}` | `200`, `{}` |
 | `POST /rovers/{roverId}/commands` | `{"commands": "MMRM"}` | `200`, `{"x": 1, "y": 2, "heading": "E", "status": "OK"}` |
 
-Errors: `404 {"error": "Rover rover-99 not found"}` for an unknown rover and
-`500 {"error": "Internal error"}` for an infrastructure failure.
+Errors: `400` for an invalid command string (the message names the first bad character and its position), `401 {"error": "Unauthorized"}` when authentication is enabled and the token is missing or rejected, `404 {"error": "Rover rover-99 not found"}` for an unknown rover and
+`500 {"error": "Internal error"}` for an infrastructure failure. A blocked move is not an error: it returns `200` with `"status": "BLOCKED"` and a `"reason"` of `boundary` or `obstacle`.
 
 ## Implemented user stories
 
@@ -72,14 +72,16 @@ Errors: `404 {"error": "Rover rover-99 not found"}` for an unknown rover and
 | GRID-STORY-001 | Create or update a grid with obstacles | Done |
 | ROVER-STORY-001 | Place a rover on a grid | Done |
 | ROVER-STORY-002 | Execute `L`, `R`, `M` commands and persist the state | Done |
-| GRID-STORY-002, GRID-STORY-003, COMMAND-STORY-002, ROVER-STORY-003, AUTH-STORY-001 | Planned in the inventory | Not implemented |
+| GRID-STORY-002 | Rover stops at the grid boundary and reports the last safe position | Done |
+| GRID-STORY-003 | Rover stops before an obstacle and reports the last safe position | Done |
+| COMMAND-STORY-002 | Invalid command string rejected with a clear 400 error message | Done |
+| ROVER-STORY-003 | RoverMoved and ObstacleDetected events published through an injected publisher | Done |
+| AUTH-STORY-001 | Every request needs a valid token, otherwise 401 | Done |
 
 Every implemented scenario has a test written first and its own commit. See the
 [story inventory](https://github.com/natasa03/agentic-sdlc-natasa-savic/blob/main/docs/user-stories/README.md).
 
-Known limits: boundary and obstacle rules, command validation and
-authentication belong to the planned stories. Obstacles are stored with the
-grid but the rover does not check them yet, and the validator is a stub.
+Known limits: the in-memory table stands in for the production database and events go to an injected publisher, as described in the architecture chapters. Authentication is enforced only when a token verifier is passed to the application builder, so the demo runs without one, and a header without the Bearer prefix is handed to the verifier unchanged. A rover whose grid is not stored is not boundary-checked. Obstacles outside the grid are not validated, and a second PUT of a grid does not remove obstacles written earlier.
 
 ## Documentation
 
