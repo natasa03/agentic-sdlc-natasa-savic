@@ -8,6 +8,7 @@
 2. **Heading string values** — The architecture does not define the accepted string representations for headings. Assumed: `"N"`, `"E"`, `"S"`, `"W"`.
 3. **`commands` request field name** — The architecture specifies the endpoint `POST /rovers/{roverId}/commands` and describes the payload as a "command string" (Chapter 3 §3.3) but does not name the JSON body field. Assumed: `{ "commands": "<string>" }`.
 4. **Rover-not-found 404 body** — Chapter 8 §8.2 gives the template `{ "error": "Rover <id> not found" }`. Assumed: the literal `<id>` is replaced with the actual `roverId` from the path.
+5. **Validation error message format** — Chapter 6 §6.3 and `seq-invalid-commands.puml` define the exact format: `"Invalid command '<char>' at position <n>"` where `<n>` is 1-based. No assumptions needed; this is specified by the architecture.
 
 ---
 
@@ -287,3 +288,240 @@ Parent: COMMAND-STORY-001. Source: `src/`, `tests/`.
 | COMMAND-INFRA-001.2-S1 | COMMAND-INFRA-001.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
 | COMMAND-INFRA-001.3-S1 | COMMAND-INFRA-001.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
 | COMMAND-INFRA-001.4-S1 | COMMAND-INFRA-001.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |
+
+---
+
+## COMMAND-STORY-002: Invalid command string rejected with a clear error message
+
+**AS A** mission operator
+**I WANT** the system to reject a command string containing an invalid character with a descriptive error message
+**SO THAT** I know exactly which character was wrong and at what position, without any rover state being changed
+
+*Requirements: R-07. Architecture: Chapter 5 §5.2, Chapter 6 §6.3, Chapter 8 §8.2.*
+
+---
+
+### SCENARIO 1: Invalid character in mid-string rejected with 1-based position
+
+**Scenario ID:** COMMAND-STORY-002-S1
+**Architecture:** Chapter 6 §6.3, Chapter 8 §8.2
+
+**GIVEN**
+* A valid JWT is present in the `Authorization` header
+* Rover `rover-1` exists in DynamoDB
+* The request body is `{ "commands": "MXRM" }`
+
+**WHEN**
+* `POST /rovers/rover-1/commands` is called
+
+**THEN**
+* The response status is `400 Bad Request`
+* The response body is `{ "error": "Invalid command 'X' at position 2" }`
+* Rover Lambda is never invoked and no DynamoDB write occurs
+
+---
+
+### SCENARIO 2: Single invalid character at position 1 rejected
+
+**Scenario ID:** COMMAND-STORY-002-S2
+**Architecture:** Chapter 6 §6.3, Chapter 8 §8.2
+
+**GIVEN**
+* A valid JWT is present in the `Authorization` header
+* The request body is `{ "commands": "X" }`
+
+**WHEN**
+* `POST /rovers/rover-1/commands` is called
+
+**THEN**
+* The response status is `400 Bad Request`
+* The response body is `{ "error": "Invalid command 'X' at position 1" }`
+
+---
+
+### FE sub-stories
+
+FE sub-stories: not applicable — API-only service (Architecture: Chapter 3 §3.3, Chapter 5 §5.1). The architecture defines no user interface; the only external actor is the Mission Operator calling a REST API directly.
+
+---
+
+### BE sub-stories
+
+#### COMMAND-BE-002.1: Command Validator raises ValidationError with the correct message for the first invalid character
+Parent: COMMAND-STORY-002. Architecture: Chapter 5 §5.2, Chapter 6 §6.3, `seq-invalid-commands.puml`.
+
+##### SCENARIO 1: First invalid character triggers ValidationError with 1-based position
+
+**Scenario ID:** COMMAND-BE-002.1-S1
+**Architecture:** Chapter 6 §6.3
+
+**GIVEN**
+* The command string is `"MXRM"`
+
+**WHEN**
+* `validate_commands("MXRM")` is called
+
+**THEN**
+* A `ValidationError` is raised
+* The exception message is `"Invalid command 'X' at position 2"`
+
+##### SCENARIO 2: Valid string passes without raising
+
+**Scenario ID:** COMMAND-BE-002.1-S2
+**Architecture:** Chapter 5 §5.2
+
+**GIVEN**
+* The command string is `"LRMMLR"`
+
+**WHEN**
+* `validate_commands("LRMMLR")` is called
+
+**THEN**
+* No `ValidationError` is raised
+
+---
+
+#### COMMAND-BE-002.2: Command Handler catches ValidationError and returns 400 with the error body
+Parent: COMMAND-STORY-002. Architecture: Chapter 5 §5.2, Chapter 6 §6.3, Chapter 8 §8.2.
+
+##### SCENARIO 1: ValidationError from the validator produces a 400 response
+
+**Scenario ID:** COMMAND-BE-002.2-S1
+**Architecture:** Chapter 6 §6.3, Chapter 8 §8.2
+
+**GIVEN**
+* The orchestrate function raises `ValidationError("Invalid command 'X' at position 2")`
+* The Command Handler receives the exception
+
+**WHEN**
+* The Command Handler processes the event
+
+**THEN**
+* The returned dict has `statusCode=400`
+* The body is `{ "error": "Invalid command 'X' at position 2" }`
+* No downstream Lambda invoke occurs
+
+---
+
+#### COMMAND-BE-002.3: Command Validator rejects the first invalid character and stops — does not scan further
+Parent: COMMAND-STORY-002. Architecture: Chapter 6 §6.3, `seq-invalid-commands.puml`.
+
+##### SCENARIO 1: Only the first invalid character position is reported
+
+**Scenario ID:** COMMAND-BE-002.3-S1
+**Architecture:** Chapter 6 §6.3
+
+**GIVEN**
+* The command string is `"MXRY"` (two invalid characters: `X` at position 2, `Y` at position 4)
+
+**WHEN**
+* `validate_commands("MXRY")` is called
+
+**THEN**
+* A `ValidationError` is raised with message `"Invalid command 'X' at position 2"`
+* The error does not mention `Y`
+
+---
+
+### INFRA sub-stories
+
+#### COMMAND-INFRA-002.1: Dockerfile builds successfully on python:3.12-slim
+Parent: COMMAND-STORY-002. Source: `Dockerfile`.
+
+##### SCENARIO 1: Docker build exits with code 0
+
+**Scenario ID:** COMMAND-INFRA-002.1-S1
+**Source:** `Dockerfile`
+
+**GIVEN**
+* The repository root contains a valid `Dockerfile` based on the `python:3.12-slim` image
+* The working directory is the repository root
+
+**WHEN**
+* `docker build -t kata-tests .` is executed
+
+**THEN**
+* The command exits with code `0`
+* No build step produces an error message
+
+---
+
+#### COMMAND-INFRA-002.2: Test suite runs inside the container and exits with code 0
+Parent: COMMAND-STORY-002. Source: `Dockerfile`, `scripts/hooks/docker-test.sh`.
+
+##### SCENARIO 1: pytest passes inside the container
+
+**Scenario ID:** COMMAND-INFRA-002.2-S1
+**Source:** `Dockerfile`, `scripts/hooks/docker-test.sh`
+
+**GIVEN**
+* The image `kata-tests` has been built successfully (COMMAND-INFRA-002.1-S1 passes)
+
+**WHEN**
+* `docker run --rm kata-tests` is executed
+
+**THEN**
+* pytest runs inside the container
+* The container exits with code `0`
+* The pytest output reports zero failures and zero errors
+
+---
+
+#### COMMAND-INFRA-002.3: Dependencies from requirements.txt are installed with pip --no-cache-dir and pytest is importable
+Parent: COMMAND-STORY-002. Source: `Dockerfile`, `requirements.txt`.
+
+##### SCENARIO 1: pytest is importable after the build
+
+**Scenario ID:** COMMAND-INFRA-002.3-S1
+**Source:** `Dockerfile`, `requirements.txt`
+
+**GIVEN**
+* `requirements.txt` lists all runtime and test dependencies including `pytest`
+* The `Dockerfile` installs them with `pip install --no-cache-dir -r requirements.txt`
+
+**WHEN**
+* `docker run --rm kata-tests python -c "import pytest"` is executed
+
+**THEN**
+* The command exits with code `0`
+* No `ModuleNotFoundError` is produced
+
+---
+
+#### COMMAND-INFRA-002.4: Project structure supports pytest discovery without extra arguments
+Parent: COMMAND-STORY-002. Source: `src/`, `tests/`.
+
+##### SCENARIO 1: pytest discovers tests without extra configuration flags
+
+**Scenario ID:** COMMAND-INFRA-002.4-S1
+**Source:** `src/`, `tests/`
+
+**GIVEN**
+* Implementation modules live under `src/`
+* Test files matching `test_*.py` live under `tests/`
+* No `-p`, `--rootdir`, or other discovery flags are passed
+
+**WHEN**
+* `docker run --rm kata-tests` runs pytest with no extra arguments
+
+**THEN**
+* pytest collects at least one test item
+* No "no tests ran" or "collection error" appears in the output
+* The process exits with code `0`
+
+---
+
+### Traceability
+
+| Scenario ID | Parent story | Architecture reference | THEN assertion (short) |
+|-------------|--------------|------------------------|------------------------|
+| COMMAND-STORY-002-S1 | COMMAND-STORY-002 | Ch 6 §6.3, Ch 8 §8.2 | 400; body `{"error":"Invalid command 'X' at position 2"}`; no Rover Lambda invoke |
+| COMMAND-STORY-002-S2 | COMMAND-STORY-002 | Ch 6 §6.3, Ch 8 §8.2 | 400; body `{"error":"Invalid command 'X' at position 1"}` |
+| COMMAND-BE-002.1-S1 | COMMAND-BE-002.1 | Ch 6 §6.3 | ValidationError raised with message `"Invalid command 'X' at position 2"` |
+| COMMAND-BE-002.1-S2 | COMMAND-BE-002.1 | Ch 5 §5.2 | No ValidationError for `"LRMMLR"` |
+| COMMAND-BE-002.2-S1 | COMMAND-BE-002.2 | Ch 6 §6.3, Ch 8 §8.2 | statusCode=400, body `{"error":"Invalid command 'X' at position 2"}` |
+| COMMAND-BE-002.3-S1 | COMMAND-BE-002.3 | Ch 6 §6.3 | ValidationError for `X` at position 2 only; `Y` not mentioned |
+| COMMAND-INFRA-002.1-S1 | COMMAND-INFRA-002.1 | `Dockerfile` | `docker build -t kata-tests .` exits code 0 |
+| COMMAND-INFRA-002.2-S1 | COMMAND-INFRA-002.2 | `Dockerfile`, `scripts/hooks/docker-test.sh` | `docker run --rm kata-tests` runs pytest, exits code 0, zero failures |
+| COMMAND-INFRA-002.3-S1 | COMMAND-INFRA-002.3 | `Dockerfile`, `requirements.txt` | `import pytest` exits code 0, no ModuleNotFoundError |
+| COMMAND-INFRA-002.4-S1 | COMMAND-INFRA-002.4 | `src/`, `tests/` | pytest collects ≥ 1 test, no collection error, exits code 0 |

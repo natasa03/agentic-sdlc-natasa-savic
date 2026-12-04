@@ -3,6 +3,7 @@
 import json
 
 from src.command_orchestrator import RoverInvokeError, RoverNotFoundError
+from src.command_validator import ValidationError
 
 
 def handle(event, orchestrate):
@@ -12,6 +13,11 @@ def handle(event, orchestrate):
 
     try:
         result = orchestrate(rover_id, commands)
+    except ValidationError as exc:
+        return {
+            "statusCode": 400,
+            "body": json.dumps({"error": str(exc)}),
+        }
     except RoverNotFoundError as exc:
         return {
             "statusCode": 404,
