@@ -5,6 +5,19 @@ import json
 from src.command_validator import validate_commands as _default_validate
 
 
+class StepList(list):
+    """A list of ``(x, y, heading)`` tuples with an optional ``stop_reason``.
+
+    ``stop_reason`` is ``None`` when every command executed successfully, or
+    the reason string (e.g. ``"obstacle"``, ``"boundary"``) when the sequence
+    was stopped early by a ``BLOCKED`` response.
+    """
+
+    def __init__(self, *args, stop_reason=None):
+        super().__init__(*args)
+        self.stop_reason = stop_reason
+
+
 def run_steps(rover_id, command_string, post_commands, validate_commands=None):
     """Validate *command_string* then execute each letter as a separate command.
 
@@ -18,7 +31,9 @@ def run_steps(rover_id, command_string, post_commands, validate_commands=None):
             ``src.command_validator.validate_commands``.
 
     Returns:
-        A list of ``(x, y, heading)`` tuples, one per executed letter.
+        A :class:`StepList` of ``(x, y, heading)`` tuples, one per executed
+        letter.  ``StepList.stop_reason`` is ``None`` on a full run, or the
+        block reason (e.g. ``"obstacle"``) when the sequence stopped early.
 
     Raises:
         ValidationError: if the command string contains an invalid character.
@@ -28,7 +43,7 @@ def run_steps(rover_id, command_string, post_commands, validate_commands=None):
 
     validate_commands(command_string)
 
-    states = []
+    result = StepList()
     for letter in command_string:
         event = {
             "pathParameters": {"roverId": rover_id},
@@ -36,6 +51,9 @@ def run_steps(rover_id, command_string, post_commands, validate_commands=None):
         }
         response = post_commands(event)
         body = json.loads(response["body"])
-        states.append((body["x"], body["y"], body["heading"]))
+        result.append((body["x"], body["y"], body["heading"]))
+        if body.get("status") == "BLOCKED":
+            result.stop_reason = body.get("reason")
+            break
 
-    return states
+    return result

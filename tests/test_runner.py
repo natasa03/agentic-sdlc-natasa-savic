@@ -64,3 +64,46 @@ def test_demo_be_001_2_s1_step_runner_happy_path():
 
     # THEN the runner returns the state after each step
     assert states == [(0, 1, "N"), (0, 2, "N"), (0, 2, "E"), (1, 2, "E")]
+
+
+def test_demo_be_001_2_s2_stops_at_obstacle():
+    """DEMO-BE-001.2-S2: run stops at the first BLOCKED with reason obstacle."""
+    # GIVEN a 5x5 grid with an obstacle at 0,2 and rover 0,0,N
+    app = build_app(InMemoryTable())
+    app["put_grid"](
+        {
+            "pathParameters": {"gridId": "grid-1"},
+            "body": json.dumps(
+                {"width": 5, "height": 5, "obstacles": [{"x": 0, "y": 2}]}
+            ),
+        }
+    )
+    app["put_rover"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"gridId": "grid-1", "x": 0, "y": 0, "heading": "N"}),
+        }
+    )
+
+    post_calls = []
+
+    def spy_post(event):
+        post_calls.append(json.loads(event["body"])["commands"])
+        return app["post_commands"](event)
+
+    # WHEN the runner executes "MMM" one letter at a time
+    states = run_steps(
+        rover_id="rover-1",
+        command_string="MMM",
+        post_commands=spy_post,
+    )
+
+    # THEN post_commands is called exactly 2 times ("M", "M")
+    assert post_calls == ["M", "M"]
+
+    # THEN the 2nd call's body is BLOCKED with reason obstacle at (0, 1)
+    assert states[1] == (0, 1, "N")
+
+    # THEN the runner returns 2 states and a stop reason "obstacle"
+    assert len(states) == 2
+    assert states.stop_reason == "obstacle"
