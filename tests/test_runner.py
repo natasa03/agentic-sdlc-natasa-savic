@@ -2,8 +2,10 @@
 
 import json
 
+import pytest
+
 from src.app import build_app
-from src.command_validator import validate_commands
+from src.command_validator import ValidationError, validate_commands
 from src.in_memory_table import InMemoryTable
 from src.runner import run_steps
 
@@ -158,3 +160,57 @@ def test_demo_be_001_2_s3_stops_at_boundary():
     assert len(states) == 1
     assert states[0] == (0, 4, "N")
     assert states.stop_reason == "boundary"
+
+
+def test_demo_be_001_2_s4_invalid_character_rejected_before_any_post():
+    """DEMO-BE-001.2-S4: invalid character rejected before any post."""
+    # GIVEN a 5x5 grid, rover 0,0,N
+    app = build_app(InMemoryTable())
+    app["put_grid"](
+        {
+            "pathParameters": {"gridId": "grid-1"},
+            "body": json.dumps({"width": 5, "height": 5, "obstacles": []}),
+        }
+    )
+    app["put_rover"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"gridId": "grid-1", "x": 0, "y": 0, "heading": "N"}),
+        }
+    )
+
+    post_calls = []
+
+    def spy_post(event):
+        post_calls.append(json.loads(event["body"])["commands"])
+        return app["post_commands"](event)
+
+    # GIVEN the command string "MXM"
+    command_string = "MXM"
+
+    # WHEN the runner validates the string with validate_commands before executing
+    with pytest.raises(ValidationError) as exc_info:
+        run_steps(
+            rover_id="rover-1",
+            command_string=command_string,
+            post_commands=spy_post,
+        )
+
+    # THEN ValidationError is raised with message "Invalid command 'X' at position 2"
+    assert str(exc_info.value) == "Invalid command 'X' at position 2"
+
+    # THEN post_commands is never called
+    assert post_calls == []
+
+    # THEN rover state is unchanged (still 0,0,N):
+    # a single M from (0,0,N) must land at (0,1,N)
+    confirm_resp = app["post_commands"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"commands": "M"}),
+        }
+    )
+    confirm_body = json.loads(confirm_resp["body"])
+    assert confirm_body["x"] == 0
+    assert confirm_body["y"] == 1
+    assert confirm_body["heading"] == "N"
