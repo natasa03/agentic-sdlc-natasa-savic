@@ -1,4 +1,29 @@
-"""DEMO-BE-001.1-S1: pure ASCII grid rendering in src/grid_view.py."""
+"""DEMO-BE-001.1: pure ASCII grid rendering in src/grid_view.py."""
+
+
+def test_demo_be_001_1_s2_heading_chars_esw():
+    """DEMO-BE-001.1-S2: rover heading characters for E, S and W."""
+    from src.grid_view import render
+
+    # GIVEN a 1x1 grid (width 1, height 1), no obstacles, rover at 0,0
+    # WHEN render(...) is called with heading="E"
+    result_e = render(grid_width=1, grid_height=1, obstacles=[], x=0, y=0, heading="E")
+
+    # THEN the heading "E" call returns a string containing > and no ^
+    assert ">" in result_e
+    assert "^" not in result_e
+
+    # WHEN render(...) is called with heading="S"
+    result_s = render(grid_width=1, grid_height=1, obstacles=[], x=0, y=0, heading="S")
+
+    # THEN the heading "S" call returns a string containing v
+    assert "v" in result_s
+
+    # WHEN render(...) is called with heading="W"
+    result_w = render(grid_width=1, grid_height=1, obstacles=[], x=0, y=0, heading="W")
+
+    # THEN the heading "W" call returns a string containing <
+    assert "<" in result_w
 
 
 def test_demo_be_001_1_s1_renders_grid_cell_by_cell():
