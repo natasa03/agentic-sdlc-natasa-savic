@@ -13,6 +13,7 @@
 | 7 | AUTH-STORY-001 | Every API request requires a valid JWT | Auth | Supporting | Done |
 | 8 | ROVER-STORY-002 | Execute a command string on a rover's stored state and persist the new state | Rover | Supporting | Done |
 | 9 | ROVER-STORY-003 | RoverMoved event published after a successful command sequence | Rover | Supporting | Done |
+| 10 | DEMO-STORY-001 | Interactive terminal session with ASCII grid step-by-step rover demo | Demo | Supporting | Todo |
 
 ## Pareto Justification
 
@@ -30,6 +31,7 @@
 | Grid | [grid.md](grid.md) |
 | Rover | [rover.md](rover.md) |
 | Auth | [auth.md](auth.md) |
+| Demo | [demo.md](demo.md) |
 
 ## Progress
 
@@ -37,3 +39,5 @@ Pareto Progress: 3/3 core stories (100% of the 20% core stories)
 Core functionality coverage: ~80% of the 80% target
 
 Implementation: all 9 stories are implemented and tested with TDD, one commit per scenario (COMMAND-STORY-001 and 002, GRID-STORY-001, 002 and 003, ROVER-STORY-001, 002 and 003, AUTH-STORY-001).
+
+DEMO-STORY-001 (Demo domain, user-requested, not derived from the architecture) is planned; its bundle is in [demo.md](demo.md).
