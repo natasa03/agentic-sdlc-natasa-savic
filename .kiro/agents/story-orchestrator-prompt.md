@@ -43,3 +43,9 @@ When every scenario of the story is GREEN and committed:
 ## 5. Output
 
 Keep messages short: the queue, the current Scenario ID, RED/GREEN status, the commit hash, and the final result. Do not paste whole files.
+
+## 6. Resume, limits and INFRA (apply these before section 1)
+
+- Resume: before building the scenario list, read `.kiro/orchestrator/run-log.md` if it exists. Scenarios logged as GREEN or "already satisfied" are done and must be skipped. Continue with the first scenario that is not logged. Then run `git status`: if there are uncommitted changes under src/ or tests/ that no log line explains, STOP and ask the user what to do with them. Never start a new scenario on top of unfinished work.
+- Limits: if the user gives a limit (for example "stop after 4 committed scenarios"), obey it and stop cleanly after the last committed scenario, saying which Scenario ID comes next.
+- INFRA scenarios: verify them yourself with the Docker commands (build, pytest run, import check, collection). If they all pass, log them as "already satisfied" without calling tdd-bdd-agent. Call tdd-bdd-agent for an INFRA scenario only if a check fails.
