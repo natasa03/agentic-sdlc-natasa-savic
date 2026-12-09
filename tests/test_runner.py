@@ -107,3 +107,54 @@ def test_demo_be_001_2_s2_stops_at_obstacle():
     # THEN the runner returns 2 states and a stop reason "obstacle"
     assert len(states) == 2
     assert states.stop_reason == "obstacle"
+
+
+def test_demo_be_001_2_s3_stops_at_boundary():
+    """DEMO-BE-001.2-S3: run stops at the boundary with reason boundary."""
+    # GIVEN a 5x5 grid, rover at 0,4 heading N
+    app = build_app(InMemoryTable())
+    app["put_grid"](
+        {
+            "pathParameters": {"gridId": "grid-1"},
+            "body": json.dumps({"width": 5, "height": 5, "obstacles": []}),
+        }
+    )
+    app["put_rover"](
+        {
+            "pathParameters": {"roverId": "rover-1"},
+            "body": json.dumps({"gridId": "grid-1", "x": 0, "y": 4, "heading": "N"}),
+        }
+    )
+
+    post_calls = []
+    last_response_body = {}
+
+    def spy_post(event):
+        post_calls.append(json.loads(event["body"])["commands"])
+        response = app["post_commands"](event)
+        last_response_body.update(json.loads(response["body"]))
+        return response
+
+    # WHEN the runner executes "MM" one letter at a time
+    states = run_steps(
+        rover_id="rover-1",
+        command_string="MM",
+        post_commands=spy_post,
+    )
+
+    # THEN post_commands is called exactly 1 time, with "M"
+    assert post_calls == ["M"]
+
+    # THEN the call's body is BLOCKED with reason boundary, rover stays at (0, 4)
+    assert last_response_body == {
+        "x": 0,
+        "y": 4,
+        "heading": "N",
+        "status": "BLOCKED",
+        "reason": "boundary",
+    }
+
+    # THEN the runner returns 1 state and the stop reason "boundary"
+    assert len(states) == 1
+    assert states[0] == (0, 4, "N")
+    assert states.stop_reason == "boundary"
