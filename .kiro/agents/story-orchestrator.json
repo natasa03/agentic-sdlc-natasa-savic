@@ -1,0 +1,26 @@
+{
+  "name": "story-orchestrator",
+  "description": "Story orchestrator: reads the story inventory, picks the next unimplemented story, drives the tdd-bdd-agent one scenario at a time, has the git-agent commit each GREEN scenario, marks the story done, and stops when the queue is empty or a scenario fails",
+  "prompt": "file://./story-orchestrator-prompt.md",
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "subagent/tdd-bdd-agent",
+    "subagent/git-agent"
+  ],
+  "resources": [
+    "file://docs/user-stories/README.md"
+  ],
+  "permissions": {
+    "rules": [
+      { "capability": "fs_read", "match": ["**"], "effect": "allow" },
+      { "capability": "fs_write", "match": ["docs/user-stories/**", ".kiro/orchestrator/**", "src/**", "tests/**"], "effect": "allow" },
+      { "capability": "subagent", "match": ["tdd-bdd-agent", "git-agent"], "effect": "allow" },
+      { "capability": "shell", "match": ["git status*", "git diff*", "git log*", "git --no-pager *", "git add *", "docker run --rm *", "grep *", "ls *", "cat *", "mkdir -p *"], "effect": "allow" },
+      { "capability": "shell", "match": ["git commit *", "git push *"], "effect": "ask" },
+      { "capability": "shell", "match": ["rm -rf *", "sudo *", "git push --force*", "git push -f*", "git commit --no-verify*", "git commit * --no-verify*", "git commit -n *"], "effect": "deny" }
+    ]
+  },
+  "welcomeMessage": "Story orchestrator ready. Say 'dry run' to list the queue without changing anything, or 'run' to process the next story."
+}
