@@ -139,3 +139,110 @@ def test_demo_story_001_s2_empty_answers_use_defaults():
             "^ . . . .",
         ]
     )
+
+
+PROMPT_WIDTH = "Grid width (default 5): "
+PROMPT_HEIGHT = "Grid height (default 5): "
+PROMPT_OBSTACLES = "Obstacles as 'x,y ...' (default none): "
+PROMPT_ROVER = "Rover start as 'x,y,H' (default 0,0,N): "
+
+
+def _scripted_session(answers):
+    """Run a session; log every question (ASK) and message (SAY) in order."""
+    log = []
+    pending = iter(answers)
+
+    def read(prompt=""):
+        log.append("ASK:" + prompt)
+        return next(pending)
+
+    def write(text):
+        log.append("SAY:" + text)
+
+    app, grid_calls, rover_calls = _fake_app()
+    run_session(read=read, write=write, app=app)
+    return log, grid_calls, rover_calls
+
+
+def test_demo_story_001_s3_width_not_a_number_is_reported_and_asked_again():
+    """DEMO-STORY-001-S3: width 'abc' is rejected and the width is asked again."""
+    # GIVEN the session is at the width question
+    # WHEN the presenter enters "abc" and then "5"
+    log, grid_calls, _ = _scripted_session(["abc", "5", "", "", "", ""])
+
+    # THEN a short message names the problem, then the same question is asked again
+    assert log[1:4] == [
+        "ASK:" + PROMPT_WIDTH,
+        "SAY:Invalid value 'abc': must be a whole number. Please try again.",
+        "ASK:" + PROMPT_WIDTH,
+    ]
+
+    # THEN the next question comes only after the valid answer
+    assert log[4] == "ASK:" + PROMPT_HEIGHT
+
+    # THEN the valid width is used and the session did not crash
+    assert len(grid_calls) == 1
+    assert json.loads(grid_calls[0]["body"])["width"] == 5
+
+
+def test_demo_story_001_s3_obstacle_outside_grid_is_reported_and_asked_again():
+    """DEMO-STORY-001-S3: obstacle '9,9' on a 5x5 grid is rejected and re-asked."""
+    # GIVEN a 5x5 grid and the session at the obstacles question
+    # WHEN the presenter enters "9,9" and then an empty line
+    log, grid_calls, _ = _scripted_session(["", "", "9,9", "", "", ""])
+
+    # THEN a short message names the problem, then the same question is asked again
+    assert log[3:7] == [
+        "ASK:" + PROMPT_OBSTACLES,
+        "SAY:Obstacle '9,9' is out of bounds for a 5x5 grid "
+        "(valid range x: 0-4, y: 0-4). Please try again.",
+        "ASK:" + PROMPT_OBSTACLES,
+        "ASK:" + PROMPT_ROVER,
+    ]
+
+    # THEN the invalid obstacle was never sent to the handler
+    assert json.loads(grid_calls[0]["body"])["obstacles"] == []
+
+
+def test_demo_story_001_s3_rover_start_on_obstacle_is_reported_and_asked_again():
+    """DEMO-STORY-001-S3: a rover start on an obstacle is rejected and re-asked."""
+    # GIVEN a 5x5 grid with an obstacle at 1,2 and the session at the rover question
+    # WHEN the presenter enters "1,2,N" and then "0,0,N"
+    log, grid_calls, rover_calls = _scripted_session(
+        ["", "", "1,2", "1,2,N", "0,0,N", ""]
+    )
+
+    # THEN a short message names the problem, then the same question is asked again
+    assert log[4:7] == [
+        "ASK:" + PROMPT_ROVER,
+        "SAY:Position (1,2) is occupied by an obstacle. "
+        "Please choose a different start.",
+        "ASK:" + PROMPT_ROVER,
+    ]
+
+    # THEN only the valid start reaches put_rover
+    assert len(rover_calls) == 1
+    assert json.loads(rover_calls[0]["body"]) == {
+        "gridId": grid_calls[0]["pathParameters"]["gridId"],
+        "x": 0,
+        "y": 0,
+        "heading": "N",
+    }
+
+
+def test_demo_story_001_s3_heading_outside_nesw_is_reported_and_asked_again():
+    """DEMO-STORY-001-S3: heading 'X' is rejected and the rover start is re-asked."""
+    # GIVEN the session is at the rover start question
+    # WHEN the presenter enters "0,0,X" and then "0,0,N"
+    log, grid_calls, rover_calls = _scripted_session(["", "", "", "0,0,X", "0,0,N", ""])
+
+    # THEN a short message names the problem, then the same question is asked again
+    assert log[4:7] == [
+        "ASK:" + PROMPT_ROVER,
+        "SAY:Invalid heading 'X': must be one of N, E, S, W. Please try again.",
+        "ASK:" + PROMPT_ROVER,
+    ]
+
+    # THEN only the valid start reaches put_rover
+    assert len(rover_calls) == 1
+    assert json.loads(rover_calls[0]["body"])["heading"] == "N"
