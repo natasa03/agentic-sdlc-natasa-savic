@@ -8,6 +8,7 @@ import json
 from src.app import build_app
 from src.grid_view import render
 from src.in_memory_table import InMemoryTable
+from src.runner import run_steps
 
 INTRO = "Mars Rover interactive session. Enter an empty line to quit."
 
@@ -94,7 +95,12 @@ def _ask_rover_start(read, write, obstacles):
 
 
 def _setup(read, write, app):
-    """Prompt for grid and rover parameters; call put_grid and put_rover."""
+    """Prompt for grid and rover parameters; call put_grid and put_rover.
+
+    Returns:
+        (width, height, obstacles) so the caller can render grids in the
+        command loop.
+    """
     width = _ask_int(read, write, "Grid width (default 5): ", "5")
     height = _ask_int(read, write, "Grid height (default 5): ", "5")
 
@@ -121,6 +127,29 @@ def _setup(read, write, app):
     grid_str = render(width, height, obstacle_tuples, rx, ry, rh)
     write(grid_str)
 
+    return width, height, obstacles
+
+
+def _run_commands(read, write, app, width, height, obstacles):
+    """Loop on command input; execute each string one letter at a time."""
+    obstacle_tuples = [(o["x"], o["y"]) for o in obstacles]
+
+    while True:
+        raw = read("Commands (empty to quit): ")
+        if not raw.strip():
+            break
+        steps = run_steps(
+            rover_id=_ROVER_ID,
+            command_string=raw.strip(),
+            post_commands=app["post_commands"],
+        )
+
+        for x, y, heading in steps:
+            write(render(width, height, obstacle_tuples, x, y, heading))
+
+        if steps.stop_reason is not None:
+            write(f"Blocked: {steps.stop_reason}")
+
 
 def run_session(read=input, write=print, app=None):
     """Run the interactive session; an empty command line ends it."""
@@ -128,9 +157,8 @@ def run_session(read=input, write=print, app=None):
     if app is None:
         app = build_app(InMemoryTable())
 
-    _setup(read, write, app)
-
-    read("Commands (empty to quit): ")
+    width, height, obstacles = _setup(read, write, app)
+    _run_commands(read, write, app, width, height, obstacles)
 
 
 if __name__ == "__main__":
