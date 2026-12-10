@@ -150,6 +150,7 @@ def _run_commands(read, write, app, width, height, obstacles):
             continue
 
         for x, y, heading in steps:
+            write("")
             write(render(width, height, obstacle_tuples, x, y, heading))
 
         if steps.stop_reason is not None:

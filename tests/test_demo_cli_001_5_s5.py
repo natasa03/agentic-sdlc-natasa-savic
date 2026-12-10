@@ -49,11 +49,15 @@ def test_demo_story_001_s5_grid_is_printed_after_each_letter_of_mmrm():
     # THEN the setup grid comes first
     assert output[1] == _grid(EMPTY, EMPTY, EMPTY, EMPTY, "^ . . . .")
 
-    # THEN one grid is printed after each of the 4 letters, and nothing else
+    # THEN each of the 4 letters prints a blank line and then its grid
     assert output[2:] == [
+        "",
         _grid(EMPTY, EMPTY, EMPTY, "^ . . . .", EMPTY),
+        "",
         _grid(EMPTY, EMPTY, "^ . . . .", EMPTY, EMPTY),
+        "",
         _grid(EMPTY, EMPTY, "> . . . .", EMPTY, EMPTY),
+        "",
         _grid(EMPTY, EMPTY, ". > . . .", EMPTY, EMPTY),
     ]
 
@@ -88,7 +92,13 @@ def test_demo_story_001_s5_run_stops_at_obstacle_with_reason():
 
     # THEN the rover stays at 0,1 after the blocked step, and the reason is printed
     after_first_m = _grid(EMPTY, EMPTY, "# . . . .", "^ . . . .", EMPTY)
-    assert output[2:] == [after_first_m, after_first_m, "Blocked: obstacle"]
+    assert output[2:] == [
+        "",
+        after_first_m,
+        "",
+        after_first_m,
+        "Blocked: obstacle",
+    ]
 
 
 def test_demo_story_001_s5_run_stops_at_boundary_with_reason():
@@ -106,4 +116,4 @@ def test_demo_story_001_s5_run_stops_at_boundary_with_reason():
     # THEN the rover stays at 0,4 and the reason is printed
     top_row_rover = _grid("^ . . . .", EMPTY, EMPTY, EMPTY, EMPTY)
     assert output[1] == top_row_rover
-    assert output[2:] == [top_row_rover, "Blocked: boundary"]
+    assert output[2:] == ["", top_row_rover, "Blocked: boundary"]

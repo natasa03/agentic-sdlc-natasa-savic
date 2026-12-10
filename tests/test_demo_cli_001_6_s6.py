@@ -50,4 +50,4 @@ def test_demo_story_001_s6_invalid_letter_reported_rover_unmoved_session_goes_on
     assert calls == ["M"]
 
     # THEN the session went on and the rover moved only once, from 0,0 to 0,1
-    assert output[3:] == [_grid(EMPTY, EMPTY, EMPTY, "^ . . . .", EMPTY)]
+    assert output[3:] == ["", _grid(EMPTY, EMPTY, EMPTY, "^ . . . .", EMPTY)]

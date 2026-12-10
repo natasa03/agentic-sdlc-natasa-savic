@@ -112,6 +112,7 @@
 
 **THEN**
 * The grid is printed once per executed letter (four prints), showing the rover at `(0,1)`, `(0,2)`, `(0,2)` heading `E`, then `(1,2)` heading `E`
+* Each step grid is preceded by one blank line, so consecutive grids are visually separated
 * Each letter was sent to `post_commands` as a one-letter command string; the final state is `x=1, y=2, heading="E", status "OK"`
 * When a grid with an obstacle at `0,2` is given and `MMM` is entered, execution stops after the second `M` with the reason `obstacle`, the rover stays at `0,1`, and the third `M` is never sent
 * When the rover is at `0,4` heading `N` and `MM` is entered, execution stops after the first `M` with the reason `boundary`, and the rover stays at `0,4`
