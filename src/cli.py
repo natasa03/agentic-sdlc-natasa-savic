@@ -6,6 +6,7 @@ Entry point: ``python -m src.cli``
 import json
 
 from src.app import build_app
+from src.command_validator import ValidationError
 from src.grid_view import render
 from src.in_memory_table import InMemoryTable
 from src.runner import run_steps
@@ -138,11 +139,15 @@ def _run_commands(read, write, app, width, height, obstacles):
         raw = read("Commands (empty to quit): ")
         if not raw.strip():
             break
-        steps = run_steps(
-            rover_id=_ROVER_ID,
-            command_string=raw.strip(),
-            post_commands=app["post_commands"],
-        )
+        try:
+            steps = run_steps(
+                rover_id=_ROVER_ID,
+                command_string=raw.strip(),
+                post_commands=app["post_commands"],
+            )
+        except ValidationError as exc:
+            write(str(exc))
+            continue
 
         for x, y, heading in steps:
             write(render(width, height, obstacle_tuples, x, y, heading))
